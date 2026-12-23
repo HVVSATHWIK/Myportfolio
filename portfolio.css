@@ -134,6 +134,7 @@ h1 { font-size: clamp(2.75rem, 5.5vw, 5.75rem); line-height: 1; }
   .brand { font-size: 1rem; }
   .top nav a { padding-block: 0.6rem; }
   .top .wide, #motion span { display: none; }
+  .top nav a { white-space: nowrap; }
   #motion { justify-content: center; width: 2.75rem; min-height: 2.75rem; padding: 0; }
   .hold, .hero .hold, .last .hold { align-items: flex-end; padding: 5rem var(--gutter) max(1.75rem, env(safe-area-inset-bottom)); }
   .copy, .hero .copy { max-width: 38rem; }
@@ -146,7 +147,6 @@ h1 { font-size: clamp(2.75rem, 5.5vw, 5.75rem); line-height: 1; }
   .list li { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
   .pair { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 24rem) { .top nav { gap: 0.8rem; } .brand { white-space: nowrap; font-size: 1rem; } }
 
 /* Short windows, such as a phone on its side: let the words set the height. */
 @media (max-height: 34rem) {
@@ -157,3 +157,16 @@ h1 { font-size: clamp(2.75rem, 5.5vw, 5.75rem); line-height: 1; }
 }
 @media (min-width: 60rem) and (max-height: 48rem) { .shot { width: 15rem; } body { font-size: 1.0625rem; } }
 @media (forced-colors: active) { .scrim { background: Canvas; opacity: 0.8 !important; } }
+
+/* The full name needs the room on phones. About is the first stop anyway. */
+@media (max-width: 34rem) {
+  .top .roomy { display: none; }
+  .top nav { gap: 0.8rem; }
+  .top nav a { font-size: 0.875rem; }
+  .brand { font-size: 0.9375rem; font-stretch: 100%; }
+}
+@media (max-width: 22.5rem) {
+  .top { gap: 0.5rem; }
+  .top nav { gap: 0.55rem; }
+  .top nav a, .brand { font-size: 0.8125rem; }
+}

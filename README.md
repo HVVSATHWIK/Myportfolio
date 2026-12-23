@@ -1,4 +1,4 @@
-# Portfolio
+# Portfolio of Veerendranath VS Hari
 
 Source for [veerhari.vercel.app](https://veerhari.vercel.app/): a 3D island where every place is a project. Scrolling moves the camera from sunset to night and back to sunrise.
 
