@@ -85,13 +85,13 @@ const PEOPLE = [
   { at: [1.5, 0.32, 11.0], face: 0.35, skin: SKIN[2], top: [0.22, 0.30, 0.45], legs: [0.40, 0.36, 0.30], hair: BLACK, long: true },
 ];
 
-// `kind`: 0 body, 1 or -1 a wing. `reach` is how far out along the wing a point sits.
+// `kind`: 0 body, 1 or -1 a wing, 2 a leg.
 function addGull(shape, who) {
   const white = [0.90, 0.89, 0.87]; const grey = [0.58, 0.61, 0.65]; const dark = [0.13, 0.13, 0.15];
   shape.tube([[0, 0, 0, 0.004, 0.004], [0, 0, 0, 0.004, 0.004]], [who, ...white, 0]);
   const start = shape.points.length;
-  shape.tube([[0, -0.23, 0, 0.006, 0.006], [0, -0.17, 0, 0.026, 0.024], [0, -0.05, 0, 0.048, 0.044], [0, 0.08, 0, 0.044, 0.042], [0, 0.17, 0, 0.030, 0.032], [0, 0.21, 0, 0.012, 0.012]], [who, ...white, 0], 8);
-  shape.tube([[0, 0.205, 0, 0.010, 0.010], [0, 0.25, 0, 0.002, 0.002]], [who, 0.85, 0.55, 0.15, 0], 5);
+  shape.tube([[0, -0.23, 0, 0.006, 0.006], [0, -0.17, 0, 0.026, 0.024], [0, -0.05, 0, 0.048, 0.044], [0, 0.05, 0, 0.044, 0.042], [0, 0.105, 0, 0.031, 0.032], [0, 0.145, 0, 0.032, 0.033], [0, 0.18, 0, 0.029, 0.030], [0, 0.21, 0, 0.012, 0.012]], [who, ...white, 0], 8);
+  shape.tube([[0, 0.205, 0, 0.010, 0.010], [0, 0.262, 0, 0.002, 0.002]], [who, 0.90, 0.50, 0.10, 0], 5);
   for (let i = start; i < shape.points.length; i++) { const [x, y, z] = shape.points[i]; shape.points[i] = [x, z, y]; } // lie flat, beak forward
   const flat = (rows, colours, kind) => {
     const base = shape.points.length;
@@ -99,13 +99,126 @@ function addGull(shape, who) {
     for (let r = 0; r < rows.length - 1; r++) { const a = base + r * 2; shape.faces.push([a, a + 2, a + 1], [a + 1, a + 2, a + 3]); }
   };
   for (const s of [-1, 1]) flat([[s * 0.03, 0.02, 0.09, -0.07], [s * 0.18, 0.02, 0.12, -0.05], [s * 0.34, 0.02, 0.10, -0.03], [s * 0.45, 0.02, 0.04, -0.03], [s * 0.54, 0.02, -0.03, -0.05]], [grey, grey, grey, dark, dark], s);
+  for (const s of [-1, 1]) shape.tube([[s * 0.022, -0.135, 0.012, 0.007, 0.012], [s * 0.022, -0.02, 0, 0.005, 0.005]], [who, 0.80, 0.52, 0.22, 2], 4);
   flat([[-0.05, 0, -0.27, -0.16], [0, 0.004, -0.29, -0.13], [0.05, 0, -0.27, -0.16]], [white, white, white], 0);
 }
-const GULLS = [
-  { round: [0.5, 0, -2.5], wide: [9.5, 6.5], high: 8.6, pace: 0.105, start: 0 }, { round: [0.9, 0, -2.3], wide: [9.3, 6.3], high: 8.25, pace: 0.105, start: 0.13 }, { round: [0.2, 0, -2.8], wide: [9.9, 6.8], high: 8.85, pace: 0.105, start: -0.14 },
-  { round: [-3.5, 0, 2.5], wide: [7, 5], high: 6.1, pace: -0.13, start: 2.2 }, { round: [-3.2, 0, 2.7], wide: [6.7, 5.2], high: 6.35, pace: -0.13, start: 2.4 },
-  { round: [4, 0, 6], wide: [6, 6.5], high: 4.7, pace: 0.12, start: 4.0 }, { round: [-1, 0, -5], wide: [11, 8], high: 7.4, pace: -0.09, start: 5.1 },
+const GULLS = 7;
+// Places a gull can stand: x, height, z. Pier posts, lamps, roofs, a plaza block and the beach.
+const PERCHES = [
+  [1.34, 0.45, 11.4], [1.17, 0.45, 10.1], [1.625, 0.45, 9.45], [1.88, 0.82, 11.42], [0.5, 1.477, 6.9], [2.4, 1.5, 1.75], [-2.3, 1.426, 1.35], [-3.2, 1.47, 2.75],
+  [5.3, 3.92, 3.0], [-5.5, 1.814, 2.9], [-1.42, 1.23, 1.0], [-1.0, 0.172, 9.2], [-2.2, 0.102, 9.0], [-3.2, 0.086, 8.7],
 ];
+const between = (a, b) => a + Math.random() * (b - a);
+const near = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)); // `to`, the short way round
+// Keeps flights above the hill and the treetops.
+const clear = (x, z) => 2.7 + 6.4 * Math.exp(-(x * x + (z + 5) * (z + 5)) / 20);
+
+class Gull {
+  constructor(taken, i) {
+    Object.assign(this, { taken, at: [0, 0, 0], heading: between(0, 6.3), lean: 0, pitch: 0, fold: 0, flap: between(0, 6), power: 0.5, size: 0.62, way: Math.random() < 0.5 ? 1 : -1, sweep: between(0, 6.3), beat: between(0, 9) });
+    if (i < 2) { this.perch = this.free(); this.at = [...PERCHES[this.perch]]; this.fold = 1; this.size = 0.34; this.rest(between(3, 9)); } else {
+      this.at = this.somewhere(); this.speed = [this.way, 0, 0]; this.roam();
+    }
+  }
+
+  free() {
+    const open = PERCHES.map((_, i) => i).filter((i) => !this.taken.has(i));
+    const i = open[Math.floor(Math.random() * open.length)];
+    this.taken.add(i);
+    return i;
+  }
+
+  // The next point of a loose, uneven loop over the island and the sea around it.
+  somewhere() {
+    if (Math.random() < 0.18) this.way = -this.way;
+    this.sweep += this.way * between(0.5, 1.25);
+    const reach = between(4.5, 12.5);
+    const x = Math.cos(this.sweep) * reach; const z = Math.sin(this.sweep) * reach + 1;
+    return [x, Math.max(between(3.0, 8.8), clear(x, z)), z];
+  }
+
+  leg(to, end, pace) {
+    const far = Math.hypot(...to.map((v, k) => v - this.at[k]));
+    this.hop = 0; // already part of where it is now
+    this.trip = { from: [...this.at], start: [...this.speed], to, end, long: Math.max(far / pace, 1.6), t: 0 };
+  }
+
+  roam() {
+    const to = this.somewhere(); const pace = between(0.95, 1.35);
+    // Leave each point roughly along the loop, so one leg runs smoothly into the next.
+    const a = this.sweep + this.way * (Math.PI / 2 + between(-0.35, 0.35));
+    this.state = 'fly';
+    this.leg(to, [Math.cos(a) * pace, between(-0.15, 0.15), Math.sin(a) * pace], pace);
+  }
+
+  land() {
+    this.perch = this.free();
+    const to = PERCHES[this.perch]; const dx = to[0] - this.at[0]; const dz = to[2] - this.at[2]; const d = Math.hypot(dx, dz) || 1;
+    this.state = 'land';
+    this.leg([...to], [(dx / d) * 0.22, -0.16, (dz / d) * 0.22], 0.95);
+  }
+
+  rest(long = between(8, 26)) {
+    this.state = 'rest'; this.wait = long; this.glance = between(1, 3); this.facing = this.heading; this.speed = [0, 0, 0];
+  }
+
+  leave() {
+    this.taken.delete(this.perch);
+    const a = this.heading + between(-0.6, 0.6);
+    this.sweep = Math.atan2(this.at[2] - 1, this.at[0]);
+    this.speed = [Math.sin(a) * 0.5, 0.55, Math.cos(a) * 0.5];
+    this.state = 'rise';
+    const x = this.at[0] + Math.sin(a) * between(2, 3.2); const z = this.at[2] + Math.cos(a) * between(2, 3.2);
+    this.leg([x, Math.max(this.at[1] + between(1.4, 2.4), clear(x, z)), z], [Math.sin(a) * 1.1, 0.2, Math.cos(a) * 1.1], 0.95);
+  }
+
+  step(dt, time) {
+    const soft = (rate) => 1 - Math.exp(-dt * rate);
+    let power; let pitch = 0; let lean = 0; let fold = 0; let size = 0.62;
+    if (this.state === 'rest') {
+      this.wait -= dt; this.glance -= dt;
+      if (this.glance < 0) { this.facing = this.heading + between(-1.3, 1.3); this.glance = between(1.2, 5); this.nod = Math.random() < 0.35 ? 1.1 : 0; }
+      this.nod = Math.max((this.nod ?? 0) - dt, 0);
+      this.heading += (this.facing - this.heading) * soft(5);
+      pitch = 0.30 - Math.sin(Math.min(this.nod, 1) * Math.PI) * 0.5;
+      power = 0; fold = 1; size = 0.34;
+      if (this.wait < 0) this.leave();
+    } else {
+      const { from, start, to, end, long } = this.trip;
+      const u = Math.min((this.trip.t += dt) / long, 1); const u2 = u * u; const u3 = u2 * u;
+      const h = [2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, 3 * u2 - 2 * u3, u3 - u2];
+      const d = [6 * u2 - 6 * u, 3 * u2 - 4 * u + 1, 6 * u - 6 * u2, 3 * u2 - 2 * u];
+      const mix = (w, k, scale) => (w[0] * from[k] + w[1] * start[k] * long + w[2] * to[k] + w[3] * end[k] * long) / scale;
+      const next = [0, 1, 2].map((k) => mix(h, k, 1));
+      this.speed = [0, 1, 2].map((k) => mix(d, k, long));
+      // Lift the middle of the leg over the hill, but not its ends.
+      const middle = Math.min(u * 4, (1 - u) * 4, 1); const over = clear(next[0], next[2]) - 0.6 - next[1];
+      this.hop = this.hop + (Math.max(over, 0) * middle - this.hop) * soft(1.6);
+      this.at = [next[0], next[1] + this.hop * (this.state === 'land' ? h[0] : 1), next[2]];
+      const [vx, vy, vz] = this.speed; const pace = Math.hypot(vx, vz);
+      const want = near(this.heading, Math.atan2(vx, vz)); const turning = pace > 0.08 ? want - this.heading : 0;
+      this.heading += turning * soft(6);
+      lean = Math.max(-0.6, Math.min(0.6, -turning * 5));
+      pitch = Math.max(-0.45, Math.min(0.5, Math.atan2(vy, Math.max(pace, 0.4)) * 0.7));
+      const effort = Math.min(Math.max(Math.sin(time * 0.6 + this.beat) * 2.2 + 0.6 + vy * 2.2, 0.05), 1); // some wingbeats, then a glide
+      power = effort;
+      if (this.state === 'rise') { power = 1.25 - 0.3 * u; size = 0.34 + 0.28 * u; }
+      if (this.state === 'land') {
+        const flare = Math.max((u - 0.72) / 0.28, 0); // tilt back and beat hard to stop
+        size = 0.62 - 0.28 * u; power = effort * (1 - flare) + 1.15 * flare; pitch += Math.sin(flare * Math.PI) * 0.65; fold = u > 0.985 ? 1 : 0;
+      }
+      if (u >= 1) {
+        if (this.state === 'land') { this.at = [...to]; this.rest(); } else if (this.taken.size < 4 && this.state !== 'rise' && Math.random() < 0.3) this.land(); else this.roam();
+      }
+    }
+    this.power += (power - this.power) * soft(6);
+    this.lean += (lean - this.lean) * soft(3);
+    this.pitch += (pitch - this.pitch) * soft(6);
+    this.fold += (fold - this.fold) * soft(fold ? 7 : 12);
+    this.size += (size - this.size) * soft(4);
+    this.flap += dt * (this.state === 'rise' || (this.state === 'land' && this.power > 0.9) ? 13 : 8.5);
+  }
+}
 
 export function createLife({ head, night, sky }) {
   const count = PEOPLE.length;
@@ -152,24 +265,38 @@ export function createLife({ head, night, sky }) {
   shadows.renderOrder = 3;
 
   // ---- gulls
-  const flying = GULLS.map(() => new Vector4()); // x, y, z, heading
-  const wings = GULLS.map(() => new Vector4()); // flap, how much, lean
+  const taken = new Set();
+  const birds = Array.from({ length: GULLS }, (_, i) => new Gull(taken, i));
+  const flying = birds.map(() => new Vector4()); // x, y, z, heading
+  const wings = birds.map(() => new Vector4()); // flap, how much, lean, folded
+  const poses = birds.map(() => new Vector4()); // pitch, size
   const flock = new Shape();
-  GULLS.forEach((_, i) => addGull(flock, i));
+  birds.forEach((_, i) => addGull(flock, i));
   const gulls = new Mesh(flock.build([['who', 1], ['colour', 3], ['kind', 1]]), new ShaderMaterial({
-    side: DoubleSide, uniforms: { uWhere: { value: flying }, uDoing: { value: wings }, uNight: night },
-    vertexShader: `attribute float who, kind; attribute vec3 colour; uniform vec4 uWhere[${GULLS.length}], uDoing[${GULLS.length}]; uniform float uNight; varying vec3 vColour; varying vec3 vWorld; ${sky}
-      void main() { int i = int(who + 0.5); vec4 w = uWhere[i], d = uDoing[i]; vec3 p = position;
+    side: DoubleSide, uniforms: { uWhere: { value: flying }, uDoing: { value: wings }, uPose: { value: poses }, uNight: night },
+    vertexShader: `attribute float who, kind; attribute vec3 colour; uniform vec4 uWhere[${GULLS}], uDoing[${GULLS}], uPose[${GULLS}]; uniform float uNight; varying vec3 vColour; varying vec3 vWorld; ${sky}
+      void main() { int i = int(who + 0.5); vec4 w = uWhere[i], d = uDoing[i], q = uPose[i]; vec3 p = position;
         float out_ = abs(p.x); float a = kind * (sin(d.x) * 0.55 * d.y + 0.16), b = kind * (sin(d.x - 0.9) * 0.75 * d.y - 0.20);
-        if (abs(kind) > 0.5) { float inner = min(out_, 0.2) , outer = max(out_ - 0.2, 0.0); p.y += (inner * sin(a) + outer * sin(a + b)) * kind; p.x = kind * (inner * cos(a) + outer * cos(a + b)); }
-        p *= 0.62; float cl = cos(d.z), sl = sin(d.z); p.xy = mat2(cl, sl, -sl, cl) * p.xy; float c = cos(w.w), s = sin(w.w); p.xz = mat2(c, -s, s, c) * p.xz; vWorld = p + w.xyz;
-        float lit = 0.80 + 0.20 * clamp(position.y * 14.0, -1.0, 1.0); vec3 c2 = mix(colour * vec3(1.03, 0.93, 0.85) * lit, colour * vec3(0.30, 0.36, 0.50), uNight);
+        if (kind > 1.5) p.y = mix(-0.02, p.y, d.w); // legs stay tucked in until it lands
+        else if (abs(kind) > 0.5) {
+          float inner = min(out_, 0.2), outer = max(out_ - 0.2, 0.0);
+          vec3 open = vec3(kind * (inner * cos(a) + outer * cos(a + b)), p.y + (inner * sin(a) + outer * sin(a + b)) * kind, p.z);
+          vec3 shut = vec3(kind * (0.060 - out_ * 0.080), 0.030 + (p.z < 0.0 ? -0.022 : 0.030) * (1.0 - out_ * 1.3), 0.075 - out_ * 0.62 + p.z * 0.10); // laid along the back
+          p = mix(open, shut, d.w);
+        } else { // standing: a plump body, and the head up on its neck
+          p.xy *= 1.0 + 0.22 * d.w * smoothstep(-0.16, -0.05, p.z) * smoothstep(0.10, 0.02, p.z);
+          float neck = smoothstep(0.05, 0.13, p.z) * d.w; p.y += neck * 0.085; p.z -= neck * 0.062;
+        }
+        float cp = cos(q.x), sp = sin(q.x); if (kind < 1.5) p.yz = vec2(p.y * cp + p.z * sp, p.z * cp - p.y * sp);
+        p.y += 0.135 * d.w; p *= q.y; float cl = cos(d.z), sl = sin(d.z); p.xy = mat2(cl, sl, -sl, cl) * p.xy; float c = cos(w.w), s = sin(w.w); p.xz = mat2(c, -s, s, c) * p.xz; vWorld = (modelMatrix * vec4(p + w.xyz, 1.0)).xyz;
+        float lit = 0.80 + 0.20 * clamp(position.y * 14.0, -1.0, 1.0) - 0.16 * d.w * smoothstep(0.02, -0.03, position.y) * step(abs(kind), 0.5); vec3 c2 = mix(colour * vec3(1.03, 0.93, 0.85) * lit, colour * vec3(0.30, 0.36, 0.50), uNight);
         vec3 far = vWorld - cameraPosition; float l = length(far); vColour = mix(c2, skyColour(vec3(far.x / l, 0.02, far.z / l), uNight), 1.0 - exp(-l * 0.0045));
         gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
     fragmentShader: 'varying vec3 vColour; void main() { gl_FragColor = vec4(vColour, 1.0); }',
   }));
   gulls.frustumCulled = false;
 
+  let before = 0;
   function update(time) {
     PEOPLE.forEach((person, i) => {
       const w = where[i]; const d = doing[i];
@@ -200,14 +327,14 @@ export function createLife({ head, night, sky }) {
       }
       d.w = Math.min(0.62 / (0.25 + best * best), 1.1);
     });
-    GULLS.forEach((gull, i) => {
-      const a = gull.start + time * gull.pace; const way = Math.sign(gull.pace);
-      const [cx, , cz] = gull.round; const [rx, rz] = gull.wide;
-      flying[i].set(cx + Math.cos(a) * rx, gull.high + Math.sin(a * 2.3 + i) * 0.35, cz + Math.sin(a) * rz, Math.atan2(-Math.sin(a) * rx * way, Math.cos(a) * rz * way));
-      const beat = Math.min(Math.max(Math.sin(time * 0.45 + i * 1.9) * 2.2 + 0.7, 0.05), 1); // some wingbeats, then a glide
-      wings[i].set(time * 8.5 + i * 2, beat, way * 0.30, 0);
+    let left = Math.min(Math.max(time - before, 0), 60); before = time;
+    while (left > 0) { const dt = Math.min(left, 0.05); left -= dt; for (const bird of birds) bird.step(dt, time - left); }
+    birds.forEach((bird, i) => {
+      flying[i].set(...bird.at, bird.heading);
+      wings[i].set(bird.flap, bird.power, bird.lean, bird.fold);
+      poses[i].set(bird.pitch, bird.size, 0, 0);
     });
   }
   update(0);
-  return { ground: [people, shadows], air: gulls, update };
+  return { ground: [people, shadows], air: gulls, birds, update };
 }
