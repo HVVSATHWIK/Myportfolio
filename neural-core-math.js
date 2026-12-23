@@ -216,8 +216,8 @@ export function computeSculptureCamera(scrollProgress, viewportWidth) {
     lightDirY: Math.sin(lightElevation),
     lightDirZ: Math.sin(lightAzimuth) * Math.cos(lightElevation),
     scrollPhase: s * 1.85,
-    // Keep sculptural presence luminous behind middle sections while cards remain crisp
-    cardSubtlety: 1.0 - 0.04 * Math.sin(s * Math.PI),
+    // Slightly soften intensity behind dense Skills/Projects cards while keeping sculptural beauty
+    cardSubtlety: 1.0 - 0.16 * Math.sin(s * Math.PI),
   };
 }
 
@@ -247,7 +247,7 @@ export function computeSculpturePlacement(scrollProgress, viewportWidth) {
   return {
     primary: {
       x: primaryX - Math.sin(s * Math.PI) * (isMobile ? 0.12 : 0.28),
-      y: primaryY + lerp(0.22, -0.18, s),
+      y: primaryY + lerp(0.28, -0.32, s),
       z: primaryZ - Math.sin(s * Math.PI) * 0.35,
       scale: primaryScale,
       rotX,

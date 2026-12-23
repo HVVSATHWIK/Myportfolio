@@ -273,43 +273,31 @@ const ATMOSPHERE_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     float aspect = uResolution.x / max(uResolution.y, 1.0);
     vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
-    float t = uTime * 0.42;
+    float t = uTime * 0.085;
 
-    // Unified directional atmospheric current gliding smoothly lower-left -> upper-right
-    vec2 flowDir = normalize(vec2(0.84, 0.42));
-    vec2 perpDir = vec2(-flowDir.y, flowDir.x);
-    vec2 streamCoords = vec2(dot(p, flowDir) * 0.72, dot(p, perpDir) * 1.48);
-
-    // Two-stage domain warp creates silky elongated liquid-silk currents behind the glass
-    vec2 warp1 = vec2(
-      fbm2(streamCoords * 1.05 - vec2(t * 0.88, uScrollPhase * 0.16)),
-      fbm2(streamCoords * 0.95 - vec2(t * 0.72, -t * 0.24) + vec2(3.7, 5.2))
+    // Slowly evolving domain-warped atmospheric flow behind the sculpture
+    vec2 flowA = vec2(t * 0.65, -t * 0.48 - uScrollPhase * 0.14);
+    vec2 warp = vec2(
+      fbm2(p * 1.15 + flowA),
+      fbm2(p * 1.15 - flowA * 0.85 + vec2(3.4, 5.1))
     );
-    vec2 warped = streamCoords + warp1 * 0.62;
-    float waveRibbonA = 0.5 + 0.5 * fbm2(warped * 1.15 - vec2(t * 1.16, t * 0.20));
-    float waveRibbonB = 0.5 + 0.5 * snoise2(warped * 1.82 - vec2(t * 0.94, -t * 0.30) + vec2(4.3, 1.9));
+    float veilA = 0.5 + 0.5 * fbm2(p * 1.35 + warp * 0.62 + vec2(0.0, -t * 0.42));
+    float veilB = 0.5 + 0.5 * snoise2(p * 2.1 - warp * 0.5 + vec2(t * 0.55, t * 0.32));
 
-    // Luminous fluid packets drifting smoothly along the same diagonal current
-    float packetA = smoothstep(0.40, 0.90, 0.5 + 0.5 * sin(warped.x * 2.5 - t * 2.35 + warp1.y * 1.9));
-    float packetB = smoothstep(0.46, 0.94, 0.5 + 0.5 * cos(warped.x * 1.9 - warped.y * 1.4 - t * 1.82 + warp1.x * 1.6));
+    // Gently bias atmospheric luminance toward the sculpture's right flank & outer lower-left
+    float rightZone = smoothstep(-0.15, 0.95, vUv.x) * (0.55 + 0.45 * smoothstep(0.0, 0.85, 1.0 - abs(vUv.y - 0.5) * 1.4));
+    float lowerLeftZone = smoothstep(0.55, 0.0, vUv.x) * smoothstep(0.65, 0.0, vUv.y);
+    float outerDepth = clamp(rightZone * 0.85 + lowerLeftZone * 0.55, 0.0, 1.0);
 
-    // Bias softly toward flanks and upper/lower outer edges while framing the sculpture
-    float rightZone = smoothstep(-0.20, 0.95, vUv.x) * (0.65 + 0.35 * smoothstep(0.0, 0.88, 1.0 - abs(vUv.y - 0.5) * 1.3));
-    float lowerLeftZone = smoothstep(0.65, 0.0, vUv.x) * smoothstep(0.78, 0.0, vUv.y);
-    float outerDepth = clamp(rightZone * 0.90 + lowerLeftZone * 0.68 + 0.18, 0.0, 1.0);
+    // Keep central hero text region calm and dark
+    vec2 centerDelta = (vUv - vec2(0.47, 0.51)) / vec2(0.32, 0.34);
+    float centerGuard = smoothstep(0.45, 1.25, length(centerDelta));
 
-    // Protect hero center contrast without hiding the ambient flow
-    vec2 centerDelta = (vUv - vec2(0.48, 0.50)) / vec2(0.32, 0.34);
-    float centerGuard = smoothstep(0.42, 1.24, length(centerDelta));
-    float centerFloor = mix(0.20, 1.0, centerGuard);
+    vec3 deepTint = mix(COL_GLASS, COL_TEAL, smoothstep(0.32, 0.88, veilA) * 0.32);
+    deepTint = mix(deepTint, COL_SKY, smoothstep(0.45, 0.92, veilB) * 0.22);
 
-    vec3 deepTint = mix(COL_GLASS * 1.2, COL_SKY, smoothstep(0.26, 0.84, waveRibbonA) * 0.46);
-    deepTint = mix(deepTint, COL_TEAL, smoothstep(0.36, 0.88, waveRibbonB) * 0.38);
-    deepTint += vec3(0.88, 0.96, 1.0) * (packetA * 0.20 + packetB * 0.13) * smoothstep(0.32, 0.94, waveRibbonA);
-
-    float intensity = (0.08 + 0.20 * waveRibbonA * waveRibbonB + 0.15 * packetA * (0.45 + 0.55 * waveRibbonB))
-      * outerDepth * centerFloor * uCardSubtlety;
-    gl_FragColor = vec4(deepTint, clamp(intensity, 0.0, 0.44));
+    float intensity = (0.04 + 0.14 * veilA * veilB) * outerDepth * mix(0.22, 1.0, centerGuard) * uCardSubtlety;
+    gl_FragColor = vec4(deepTint, clamp(intensity, 0.0, 0.24));
   }
 `;
 
@@ -421,8 +409,8 @@ const LIQUID_GLASS_VERTEX_SHADER = /* glsl */ `
     out float flowOut,
     out vec2 warpOut
   ) {
-    // Broad silky spatial scale + cohesive upward-sweeping current so folds visibly glide together
-    vec3 flowDrift = vec3(-time * 0.28, -time * 0.62, -time * 0.22);
+    // Broad spatial scale + incommensurate temporal speeds for smooth, non-repeating fluid motion
+    vec3 flowDrift = vec3(time * 0.135, -time * 0.195, time * 0.108);
     vec3 q = p * 0.145 + flowDrift + vec3(lPhase * 0.36, -sPhase * 0.24, lPhase * 0.22);
 
     // Smooth low-frequency domain warp so large sculptural folds breathe and glide organically
@@ -432,24 +420,24 @@ const LIQUID_GLASS_VERTEX_SHADER = /* glsl */ `
       snoise(q + vec3(2.1, 5.7, 0.8))
     );
 
-    float fbmMain = fbm3(q + warp * 0.24 + vec3(0.0, -time * 0.30, sPhase * 0.16));
-    float fbmSecondary = snoise(q * 1.25 - warp * 0.18 + vec3(-time * 0.16, -time * 0.42, -lPhase * 0.25));
+    float fbmMain = fbm3(q + warp * 0.24 + vec3(0.0, -time * 0.075, sPhase * 0.16));
+    float fbmSecondary = snoise(q * 1.25 - warp * 0.18 + vec3(time * 0.11, time * 0.085, -lPhase * 0.25));
 
-    // Long-wavelength traveling liquid swells sweeping upward smoothly across the sculpture
-    float travelA = sin(p.y * 0.44 + p.x * 0.24 - time * 1.45 + warp.x * 0.65 + lPhase);
-    float travelB = cos(p.y * 0.38 - p.x * 0.32 - time * 1.05 + warp.y * 0.55 - sPhase * 0.42);
-    float travelC = sin((p.y + p.z * 0.65) * 0.34 - time * 0.78 + warp.z * 0.45);
+    // Long-wavelength traveling liquid swells gliding continuously across different regions
+    float travelA = sin(p.y * 0.44 + p.x * 0.26 - time * 0.56 + warp.x * 0.65 + lPhase);
+    float travelB = cos(p.x * 0.48 - p.y * 0.34 + time * 0.39 + warp.y * 0.55 - sPhase * 0.42);
+    float travelC = sin((p.y - p.z) * 0.36 + time * 0.29 + warp.z * 0.45);
 
     float normalDisp = (
       fbmMain * 0.54 +
       fbmSecondary * 0.18 +
-      travelA * 0.50 +
-      travelB * 0.34 +
-      travelC * 0.24
-    ) * 0.56 * uDeformAmp;
+      travelA * 0.46 +
+      travelB * 0.30 +
+      travelC * 0.20
+    ) * 0.38 * uDeformAmp;
 
-    float tangentSlide = (warp.x * 0.26 + travelB * 0.28) * 0.22 * uDeformAmp;
-    float bitangentSlide = (warp.y * 0.24 + travelA * 0.26) * 0.20 * uDeformAmp;
+    float tangentSlide = (warp.x * 0.24 + travelB * 0.22) * 0.16 * uDeformAmp;
+    float bitangentSlide = (warp.y * 0.22 + travelA * 0.18) * 0.15 * uDeformAmp;
 
     flowOut = fbmMain * 0.74 + fbmSecondary * 0.26;
     warpOut = warp.xy;
@@ -585,19 +573,19 @@ const LIQUID_GLASS_FRAGMENT_SHADER = /* glsl */ `
     float rimRazor = smoothstep(0.84, 0.975, rimAlign);
     float rimRibbon = pow(rimAlign, 13.0);
 
-    // Smoothly gliding studio horizon light strips sweeping across the curved glass folds
-    float waveA = sin(d.x * 2.4 + d.z * 1.3 - t * 1.05) * 0.18 + cos(d.z * 1.8 - t * 0.64) * 0.08;
-    float waveB = cos(d.x * 1.9 - d.z * 2.0 - t * 0.82) * 0.15;
-    float horizonRazor = exp(-pow(d.y - waveA, 2.0) * 44.0);
-    float upperStrip = exp(-pow(d.y - (0.44 + waveB * 0.78), 2.0) * 26.0) * smoothstep(-0.28, 0.85, d.x);
-    float lowerStrip = exp(-pow(d.y + (0.38 - waveA * 0.68), 2.0) * 22.0) * smoothstep(-0.42, 0.78, -d.x);
+    // Slowly gliding studio horizon light strips that bend organically across glass folds
+    float waveA = sin(d.x * 2.5 + d.z * 1.4 + t * 0.34) * 0.14 + cos(d.z * 1.9 - t * 0.21) * 0.06;
+    float waveB = cos(d.x * 1.8 - d.z * 2.1 - t * 0.27) * 0.11;
+    float horizonRazor = exp(-pow(d.y - waveA, 2.0) * 54.0);
+    float upperStrip = exp(-pow(d.y - (0.46 + waveB * 0.7), 2.0) * 32.0) * smoothstep(-0.25, 0.85, d.x);
+    float lowerStrip = exp(-pow(d.y + (0.40 - waveA * 0.6), 2.0) * 26.0) * smoothstep(-0.4, 0.75, -d.x);
 
-    env += mix(COL_SKY, vec3(0.88, 0.96, 1.0), 0.44) * horizonRazor * 0.60;
-    env += mix(COL_SKY, COL_TEAL, 0.44) * upperStrip * 0.70;
-    env += mix(COL_SLATE, COL_SKY, 0.62) * lowerStrip * 0.40;
-    env += mix(COL_SKY, COL_TEAL, 0.52) * softboxHalo * 0.48;
-    env += mix(COL_TEAL, vec3(0.94, 0.99, 1.0), 0.66) * (softboxCore * 0.94 + softboxRazor * 0.72);
-    env += mix(COL_SKY, vec3(0.90, 0.97, 1.0), 0.50) * (rimRibbon * 0.62 + rimRazor * 0.54);
+    env += mix(COL_SLATE, COL_SKY, 0.48) * horizonRazor * 0.46;
+    env += mix(COL_SKY, COL_TEAL, 0.42) * upperStrip * 0.58;
+    env += mix(COL_SLATE, COL_TEAL, 0.55) * lowerStrip * 0.30;
+    env += mix(COL_SKY, COL_TEAL, 0.54) * softboxHalo * 0.40;
+    env += mix(COL_TEAL, vec3(0.90, 0.98, 1.0), 0.55) * (softboxCore * 0.84 + softboxRazor * 0.62);
+    env += mix(COL_SKY, vec3(0.82, 0.95, 1.0), 0.32) * (rimRibbon * 0.54 + rimRazor * 0.46);
 
     return env;
   }
@@ -659,34 +647,34 @@ const LIQUID_GLASS_FRAGMENT_SHADER = /* glsl */ `
     );
     float internalCaustic = pow(smoothstep(0.36, 0.96, foldWave), 1.55) * (0.30 + 0.70 * foldCrest);
 
-    // Unified upward-gliding soft light streaks traveling smoothly along the curved liquid folds
-    float curvedU = vUv.x + vWarp.x * 0.14;
-    float curvedV = vUv.y + vWarp.y * 0.14;
-    float trackA = curvedV * 1.38 + curvedU * 0.32 + vFoldField * 0.14;
-    float trackB = curvedV * 1.16 - curvedU * 0.44 - vFoldField * 0.12;
-    float trackC = curvedV * 0.96 + curvedU * 0.62 + vFlowField * 0.22;
+    // Independent soft light streaks gliding organically along the curved liquid folds
+    float curvedU = vUv.x + vWarp.x * 0.10;
+    float curvedV = vUv.y + vWarp.y * 0.10;
+    float trackA = curvedV * 1.35 + curvedU * 0.38 + vFoldField * 0.14;
+    float trackB = curvedV * 1.12 - curvedU * 0.52 - vFoldField * 0.12;
+    float trackC = curvedU * 1.28 + curvedV * 0.68 + vFlowField * 0.22;
 
-    float phaseA = fract(trackA * 0.58 - uTime * 0.42 + 0.12);
-    float phaseB = fract(trackB * 0.54 - uTime * 0.31 + 0.58);
-    float phaseC = fract(trackC * 0.50 - uTime * 0.24 + 0.34);
+    float phaseA = fract(trackA * 0.54 - uTime * 0.145 + 0.12);
+    float phaseB = fract(trackB * 0.50 + uTime * 0.105 + 0.58);
+    float phaseC = fract(trackC * 0.46 - uTime * 0.082 + 0.34);
 
     // Gradual organic breathing envelopes so streaks smoothly brighten, glide, and fade
-    float breathA = 0.45 + 0.55 * (0.5 + 0.5 * sin(uTime * 1.25 + curvedU * 3.1));
-    float breathB = 0.40 + 0.60 * (0.5 + 0.5 * cos(uTime * 0.98 - curvedV * 2.6 + 0.7));
-    float breathC = 0.38 + 0.62 * (0.5 + 0.5 * sin(uTime * 0.84 + vFlowField * 2.2 - 0.5));
+    float breathA = 0.38 + 0.62 * (0.5 + 0.5 * sin(uTime * 0.48 + curvedU * 3.2));
+    float breathB = 0.35 + 0.65 * (0.5 + 0.5 * cos(uTime * 0.37 - curvedV * 2.8 + 0.7));
+    float breathC = 0.32 + 0.68 * (0.5 + 0.5 * sin(uTime * 0.31 + vFlowField * 2.2 - 0.5));
 
-    float streakA = exp(-pow((phaseA - 0.5) * 4.8, 2.0)) * breathA;
-    float streakB = exp(-pow((phaseB - 0.5) * 4.4, 2.0)) * breathB;
-    float streakC = exp(-pow((phaseC - 0.5) * 4.0, 2.0)) * breathC;
+    float streakA = exp(-pow((phaseA - 0.5) * 6.0, 2.0)) * breathA;
+    float streakB = exp(-pow((phaseB - 0.5) * 5.4, 2.0)) * breathB;
+    float streakC = exp(-pow((phaseC - 0.5) * 4.8, 2.0)) * breathC;
 
-    // Streaks follow curved fold ridges and grazing glass contours with icy blue-white crests
-    float ridgeAffinity = smoothstep(0.08, 0.76, fresnel * 0.90 + foldCrest * 0.48 + abs(vFoldField) * 0.24);
-    float streakCursorReact = 1.0 + vRipple * 0.98;
+    // Streaks follow curved fold ridges and grazing glass contours (subtle, never harsh neon)
+    float ridgeAffinity = smoothstep(0.14, 0.80, fresnel * 0.84 + foldCrest * 0.44 + abs(vFoldField) * 0.20);
+    float streakCursorReact = 1.0 + vRipple * 0.90;
 
     vec3 travelingStreaks = (
-      mix(COL_SKY, COL_TEAL, 0.58) * streakA * 0.62 +
-      mix(COL_SKY, vec3(0.90, 0.97, 1.0), 0.52) * streakB * 0.48 +
-      mix(COL_SKY, COL_TEAL, 0.30) * streakC * 0.34
+      mix(COL_SKY, COL_TEAL, 0.72) * streakA * 0.46 +
+      mix(COL_TEAL, vec3(0.76, 0.96, 1.0), 0.30) * streakB * 0.34 +
+      COL_SKY * streakC * 0.26
     ) * ridgeAffinity * streakCursorReact;
 
     // Restrained optical iridescence strictly bounded to slate -> sky-blue -> teal
@@ -765,10 +753,10 @@ const FILAMENT_VERTEX_SHADER = /* glsl */ `
   void main() {
     vUv = uv;
     vec3 p = position;
-    float t1 = uTime * 0.95 + uScrollPhase * 0.55;
-    float t2 = uTime * 0.65 - uScrollPhase * 0.38;
-    p.x += sin(p.y * 0.66 - t1) * 0.26 + cos(p.y * 1.12 - t2) * 0.10;
-    p.z += cos(p.y * 0.60 - t1 * 0.88) * 0.28 + sin(p.x * 0.9 - t2) * 0.09;
+    float t1 = uTime * 0.36 + uScrollPhase * 0.55;
+    float t2 = uTime * 0.23 - uScrollPhase * 0.38;
+    p.x += sin(p.y * 0.68 - t1) * 0.16 + cos(p.y * 1.12 + t2) * 0.07;
+    p.z += cos(p.y * 0.62 - t1 * 0.85) * 0.18 + sin(p.x * 0.9 + t2) * 0.06;
 
     vec4 clipPos = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
     vNdc = clipPos.xy / max(clipPos.w, 0.0001);
@@ -796,20 +784,20 @@ const FILAMENT_FRAGMENT_SHADER = /* glsl */ `
 
     float along = smoothstep(0.0, 0.24, vUv.x) * smoothstep(1.0, 0.76, vUv.x);
 
-    // Dual soft light pulses gliding cohesively upward along the fold ridge
-    float travelA = fract(vUv.x - uTime * 0.36 + uPhase);
-    float travelB = fract(vUv.x - uTime * 0.24 + uPhase * 1.7 + 0.35);
-    float pulseA = exp(-pow((travelA - 0.5) * 3.4, 2.0)) * (0.58 + 0.42 * sin(uTime * 0.92 + uPhase * 4.0));
-    float pulseB = exp(-pow((travelB - 0.5) * 4.0, 2.0)) * (0.48 + 0.52 * cos(uTime * 0.72 - uPhase * 3.0));
-    float pulse = clamp(pulseA + pulseB * 0.76, 0.0, 1.35);
+    // Dual non-repeating soft light pulses gliding continuously along the fold ridge
+    float travelA = fract(vUv.x - uTime * 0.095 + uPhase);
+    float travelB = fract(vUv.x + uTime * 0.062 + uPhase * 1.7 + 0.35);
+    float pulseA = exp(-pow((travelA - 0.5) * 3.8, 2.0)) * (0.55 + 0.45 * sin(uTime * 0.35 + uPhase * 4.0));
+    float pulseB = exp(-pow((travelB - 0.5) * 4.4, 2.0)) * (0.45 + 0.55 * cos(uTime * 0.27 - uPhase * 3.0));
+    float pulse = clamp(pulseA + pulseB * 0.65, 0.0, 1.2);
 
     vec2 centerDelta = (vNdc - vec2(-0.05, 0.02)) / vec2(0.54, 0.56);
     float centerProtection = smoothstep(0.45, 1.15, length(centerDelta));
 
-    vec3 col = mix(COL_SKY, mix(COL_TEAL, vec3(0.92, 0.98, 1.0), 0.46), 0.38 + 0.58 * clamp(pulseA, 0.0, 1.0));
-    float alpha = across * along * (0.10 + 0.34 * pulse) * centerProtection * uCardSubtlety;
+    vec3 col = mix(COL_SKY, COL_TEAL, 0.32 + 0.58 * clamp(pulseA, 0.0, 1.0));
+    float alpha = across * along * (0.07 + 0.26 * pulse) * centerProtection * uCardSubtlety;
 
-    gl_FragColor = vec4(col * (0.78 + 0.56 * pulse), clamp(alpha, 0.0, 0.42));
+    gl_FragColor = vec4(col * (0.68 + 0.48 * pulse), clamp(alpha, 0.0, 0.34));
   }
 `;
 
@@ -836,20 +824,13 @@ function createFramePacer(renderer, isSoftwareGl) {
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       if (sync) {
         gl.flush();
-        let polls = 0;
         const poll = () => {
           if (handle.cancelled) {
             gl.deleteSync(sync);
             return;
           }
-          polls += 1;
           const status = gl.clientWaitSync(sync, 0, 0);
-          if (
-            status === gl.ALREADY_SIGNALED ||
-            status === gl.CONDITION_SATISFIED ||
-            status === gl.WAIT_FAILED ||
-            polls >= 25
-          ) {
+          if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
             gl.deleteSync(sync);
             finishWait();
           } else {
@@ -1122,8 +1103,7 @@ function initLiquidGlassScene() {
   // Smoothly damped scroll, continuous autonomous clock, and pointer state
   let targetScroll = getScrollProgress();
   let smoothedScroll = targetScroll;
-  let simTime = 0;
-  const ambientTimeScale = prefersReducedMotion ? 0.22 : 0.34;
+  let simTime = prefersReducedMotion ? 1.45 : 0;
 
   const pointerNdc = { x: 0.45, y: 0.05 };
   let pointerMovedRecently = false;
@@ -1155,23 +1135,28 @@ function initLiquidGlassScene() {
     const camState = computeSculptureCamera(scrollVal, width);
     const placement = computeSculpturePlacement(scrollVal, width);
 
-    // Gentle continuous breathing parallax (primary fluid motion lives inside the shaders)
-    const breathScale = prefersReducedMotion ? 0.45 : 1.0;
-    const breathX = Math.sin(timeSec * 0.22) * 0.08 * breathScale;
-    const breathY = Math.cos(timeSec * 0.18) * 0.07 * breathScale;
+    // Ultra-gentle breathing camera parallax (primary motion lives inside the shaders)
+    const breathX = prefersReducedMotion ? 0 : Math.sin(timeSec * 0.14) * 0.07;
+    const breathY = prefersReducedMotion ? 0 : Math.cos(timeSec * 0.11) * 0.06;
 
     camera.position.set(camState.x + breathX, camState.y + breathY, camState.z);
     camera.lookAt(camState.lookX, camState.lookY, camState.lookZ);
     camera.updateMatrixWorld();
 
     // Combine scroll-based base lighting with continuous autonomous directional light drift
-    const driftedLight = computeAutonomousLightDir(
-      camState.lightDirX,
-      camState.lightDirY,
-      camState.lightDirZ,
-      timeSec
-    );
-    sharedUniforms.uLightDir.value.set(driftedLight.x, driftedLight.y, driftedLight.z);
+    if (prefersReducedMotion) {
+      sharedUniforms.uLightDir.value
+        .set(camState.lightDirX, camState.lightDirY, camState.lightDirZ)
+        .normalize();
+    } else {
+      const driftedLight = computeAutonomousLightDir(
+        camState.lightDirX,
+        camState.lightDirY,
+        camState.lightDirZ,
+        timeSec
+      );
+      sharedUniforms.uLightDir.value.set(driftedLight.x, driftedLight.y, driftedLight.z);
+    }
 
     sharedUniforms.uScrollPhase.value = camState.scrollPhase;
     sharedUniforms.uCardSubtlety.value = camState.cardSubtlety;
@@ -1180,28 +1165,28 @@ function initLiquidGlassScene() {
     primaryGroup.position.set(p.x, p.y, p.z);
     primaryGroup.scale.setScalar(p.scale);
     primaryGroup.rotation.set(
-      p.rotX + Math.sin(timeSec * 0.20) * 0.028 * breathScale,
-      p.rotY + Math.cos(timeSec * 0.16) * 0.036 * breathScale,
-      p.rotZ + Math.sin(timeSec * 0.12) * 0.018 * breathScale
+      p.rotX + (prefersReducedMotion ? 0 : Math.sin(timeSec * 0.13) * 0.025),
+      p.rotY + (prefersReducedMotion ? 0 : Math.cos(timeSec * 0.10) * 0.032),
+      p.rotZ + (prefersReducedMotion ? 0 : Math.sin(timeSec * 0.08) * 0.015)
     );
 
-    if (innerMeshRef) {
+    if (innerMeshRef && !prefersReducedMotion) {
       // Overlapping inner membrane drifts gently out-of-phase for layered refractive depth
-      innerMeshRef.rotation.y = 0.14 + Math.sin(timeSec * 0.26 + 1.1) * 0.062 * breathScale;
-      innerMeshRef.rotation.x = 0.08 + Math.cos(timeSec * 0.21) * 0.040 * breathScale;
-      innerMeshRef.position.z = -0.58 + Math.sin(timeSec * 0.24) * 0.14 * breathScale;
+      innerMeshRef.rotation.y = 0.14 + Math.sin(timeSec * 0.17 + 1.1) * 0.055;
+      innerMeshRef.rotation.x = 0.08 + Math.cos(timeSec * 0.13) * 0.035;
+      innerMeshRef.position.z = -0.58 + Math.sin(timeSec * 0.16) * 0.12;
     }
 
-    if (primaryMeshRef) {
-      primaryMeshRef.position.y = Math.sin(timeSec * 0.19) * 0.07 * breathScale;
+    if (primaryMeshRef && !prefersReducedMotion) {
+      primaryMeshRef.position.y = Math.sin(timeSec * 0.12) * 0.06;
     }
 
     const c = placement.counter;
     counterGroup.position.set(c.x, c.y, c.z);
     counterGroup.scale.setScalar(c.scale);
     counterGroup.rotation.set(
-      c.rotX + Math.cos(timeSec * 0.18) * 0.028 * breathScale,
-      c.rotY + Math.sin(timeSec * 0.14) * 0.036 * breathScale,
+      c.rotX + (prefersReducedMotion ? 0 : Math.cos(timeSec * 0.12) * 0.025),
+      c.rotY + (prefersReducedMotion ? 0 : Math.sin(timeSec * 0.09) * 0.032),
       c.rotZ
     );
 
@@ -1251,9 +1236,9 @@ function initLiquidGlassScene() {
     const rawDt = (now - lastFrameMs) / 1000;
     lastFrameMs = now;
 
-    // Smooth continuous time accumulation; always animates independently of cursor/scroll
+    // Smooth continuous time accumulation; never resets when cursor stops or jumps after tab hide
     const dt = clamp(rawDt, 0.001, 0.08);
-    simTime = advanceSimTime(simTime, rawDt * ambientTimeScale, false);
+    simTime = advanceSimTime(simTime, rawDt, false);
 
     renderSingleFrame(simTime, dt);
 
@@ -1263,7 +1248,7 @@ function initLiquidGlassScene() {
   }
 
   function startLoop() {
-    if (isRunning) return;
+    if (prefersReducedMotion || isRunning) return;
     isRunning = true;
     lastFrameMs = performance.now();
     frameHandle = scheduleNext(tick);
@@ -1275,12 +1260,17 @@ function initLiquidGlassScene() {
     frameHandle = null;
   }
 
-  // Always animate the liquid-glass background continuously, even without cursor or scroll input
-  startLoop();
+  if (!prefersReducedMotion) {
+    startLoop();
+  }
 
   // Event listeners
   function onScroll() {
     targetScroll = getScrollProgress();
+    if (prefersReducedMotion) {
+      smoothedScroll = targetScroll;
+      renderSingleFrame(simTime, 0.016);
+    }
   }
 
   function onPointerMove(e) {
@@ -1323,7 +1313,7 @@ function initLiquidGlassScene() {
   function onVisibilityChange() {
     if (document.hidden) {
       stopLoop();
-    } else {
+    } else if (!prefersReducedMotion) {
       startLoop();
     }
   }
