@@ -10,7 +10,7 @@ const REACH = 6.15;
 const FACING = 0.6; // The side of the island the camera looks from.
 const { damp, lerp, clamp, degToRad } = MathUtils;
 
-export function createWorld(canvas, stopList, { moving, onPick }) {
+export function createWorld(canvas, stopList, { moving, onPick, freeSpace }) {
   let still = !moving;
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -19,7 +19,7 @@ export function createWorld(canvas, stopList, { moving, onPick }) {
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(28, 1, 1, 120);
+  const camera = new PerspectiveCamera(28, 1, 1, 240);
   const island = new Group();
   scene.add(island);
 
@@ -105,6 +105,8 @@ export function createWorld(canvas, stopList, { moving, onPick }) {
   let spin = 0;
   let spinGoal = 0;
   let zoomOut = 1;
+  let drop = 0; // How far below the middle the island sits on narrow screens.
+  let dropGoal = 0;
   let trickEnds = 0;
   const target = new Vector3(0, 0.4, 0);
   const view = { distance: 34, height: 0.52 };
@@ -202,7 +204,7 @@ export function createWorld(canvas, stopList, { moving, onPick }) {
     target.x = damp(target.x, current ? current.x * 0.94 : 0, rate, delta);
     target.z = damp(target.z, current ? current.z * 0.94 : 0, rate, delta);
     target.y = damp(target.y, current ? 1 : -0.3, rate, delta);
-    view.distance = damp(view.distance, (current ? 17 : 39) * zoomOut, rate, delta);
+    view.distance = damp(view.distance, current ? 17 * zoomOut : 39 * zoomOut, rate, delta);
     view.height = damp(view.height, current ? 0.4 : 0.5, rate, delta);
     spin = damp(spin, spinGoal, 7 * quick, delta);
     const around = FACING + spin + (still || current ? 0 : pointer.x * 0.06);
@@ -212,6 +214,11 @@ export function createWorld(canvas, stopList, { moving, onPick }) {
       target.z + Math.cos(around) * Math.cos(view.height) * view.distance,
     );
     camera.lookAt(target);
+    if (!wide) {
+      drop = damp(drop, dropGoal, rate, delta);
+      const { clientWidth: w, clientHeight: h } = canvas;
+      camera.setViewOffset(w, h, 0, -h * drop, w, h);
+    }
     renderer.render(scene, camera);
     if (wide) pinLabels();
   }
@@ -249,8 +256,7 @@ export function createWorld(canvas, stopList, { moving, onPick }) {
     camera.aspect = w / h;
     // On wide screens the words sit on the left, so slide the island right.
     if (wide) camera.setViewOffset(w, h, -w * 0.185, -h * 0.02, w, h);
-    else camera.clearViewOffset();
-    zoomOut = wide ? Math.max(1, 1.55 / camera.aspect) : Math.max(0.82, 1.02 / camera.aspect);
+    frameIsland();
     camera.updateProjectionMatrix();
     refresh();
   }).observe(canvas);
@@ -259,6 +265,23 @@ export function createWorld(canvas, stopList, { moving, onPick }) {
     if (onScreen) wake();
   }).observe(canvas);
   document.addEventListener('visibilitychange', wake);
+
+  // Fit the island, or the place being visited, into the part of the screen
+  // that the words and buttons leave free.
+  function frameIsland() {
+    const { clientHeight: h } = canvas;
+    for (const cloud of clouds) cloud.visible = wide; // On phones they would sit behind the words.
+    if (wide) {
+      zoomOut = Math.max(1, 1.55 / camera.aspect);
+      return;
+    }
+    const { top, bottom } = freeSpace();
+    const room = Math.max(0.2, (bottom - top) / h);
+    dropGoal = (top + bottom) / 2 / h - 0.5;
+    zoomOut = current
+      ? Math.max(1.02 / camera.aspect, 0.8 / room)
+      : Math.max(1.02 / camera.aspect, 0.76 / room);
+  }
 
   const ray = new Raycaster();
   const under = (e) => {
@@ -305,6 +328,7 @@ export function createWorld(canvas, stopList, { moving, onPick }) {
       if (next) route.push(standAt(next));
       current = next;
       spinGoal = 0;
+      frameIsland();
       refresh();
     },
     setMotion(on) {

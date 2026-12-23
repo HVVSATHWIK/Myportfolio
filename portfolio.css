@@ -125,21 +125,44 @@ h1:focus, h2:focus { outline: none; }
 .flat #places button { position: static; visibility: visible; }
 .flat #switches, .flat #places button::after { display: none; }
 
+/* Phones and small tablets: the island fills the first screen, words sit above
+   it, and an open project slides in as a card along the bottom. */
 @media (max-width: 59.99rem) {
-  .hero { display: flex; flex-direction: column; height: auto; }
-  .panel { display: contents; }
-  .panel > div { max-width: none; margin-inline: var(--gutter); pointer-events: auto; }
-  #intro { order: 1; }
-  #intro p { max-width: 34rem; }
-  #card { order: 3; margin-bottom: 0.75rem; padding: 1.25rem; }
-  #intro img { width: 8.5rem; }
-  #world { position: static; order: 2; height: 21rem; }
-  #places { order: 4; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0 var(--gutter) 0.75rem; }
-  #places button { position: static; min-height: 2.75rem; transform: none !important; box-shadow: none; }
+  .hero { display: flex; flex-direction: column; height: max(36rem, 100svh); }
+  .top { flex-wrap: nowrap; align-items: baseline; padding-block: 1rem 0.5rem; font-size: 1rem; }
+  .top ul { flex-wrap: nowrap; gap: 1.1rem; }
+  .top a { padding-block: 0.6rem; }
+  .top li:last-child { display: none; }
+  .panel { flex: 1; align-self: stretch; padding-block: 0.75rem 0; }
+  .panel > div { max-width: 44rem; }
+  #intro { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0 1.1rem; align-items: center; }
+  #intro img { width: 6rem; border-width: 0.3rem; }
+  #intro h1 { margin-top: 0; font-size: clamp(1.625rem, 7.4vw, 2.75rem); }
+  #intro p { grid-column: 1 / -1; max-width: 40rem; margin-top: 0.9rem; font-size: 1rem; line-height: 1.5; }
+  #intro .hint { display: none; }
+  .visiting #intro { display: none; }
+
+  #card { position: absolute; inset: auto 0.75rem 0.75rem; max-width: 40rem; max-height: 62%; margin-inline: auto; padding: 1.25rem; overflow-y: auto; pointer-events: auto; }
+  #card h2 { font-size: 1.75rem; }
+  #card p { margin-top: 0.7rem; font-size: 1rem; line-height: 1.5; }
+  #card .stack { margin-top: 0.3rem; font-size: 0.9375rem; }
+  #card .links a { padding-block: 0.5rem; }
+  #card .controls { flex-wrap: nowrap; margin-top: 0.75rem; }
+  #card .controls button { flex: 1; padding-inline: 0.5rem; font-size: 0.9375rem; line-height: 1.2; }
+
+  /* One row of places that scrolls sideways. */
+  #places { display: flex; gap: 0.5rem; padding: 0.25rem var(--gutter) 0.5rem; overflow-x: auto; scrollbar-width: none; }
+  #places::-webkit-scrollbar { display: none; }
+  #places button { position: static; flex: none; min-height: 2.75rem; transform: none !important; box-shadow: 0 0.15rem 0.5rem rgb(28 43 51 / 0.18); }
   #places button::after { display: none; }
-  .visiting #places { display: none; }
-  #switches { position: static; order: 5; flex-wrap: wrap; column-gap: 1.5rem; margin: 0 var(--gutter) 2rem; }
-  #switches button { background: transparent; color: inherit; padding-inline: 0; text-decoration: underline; text-underline-offset: 0.2em; }
+  #switches { position: static; justify-content: space-between; padding: 0 var(--gutter) 0.75rem; }
+  #switches button { padding-inline: 0; background: transparent; color: inherit; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 0.2em; }
+  .visiting #places, .visiting #switches { visibility: hidden; }
+  .flat #card { position: static; max-height: none; }
+
+  .section { padding-block: 3rem; }
+  .project { margin-top: 2.5rem; gap: 1.1rem; }
+  .project .links a, .list .links a, .contact a { padding-block: 0.4rem; }
 }
 
 .section { padding-block: clamp(3rem, 7vw, 6rem); border-top: 1px solid var(--rule); }

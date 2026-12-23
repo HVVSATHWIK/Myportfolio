@@ -63,6 +63,14 @@ function go(id) {
   world?.goTo(id);
 }
 
+// The strip of the first screen, in pixels, that no words or buttons cover.
+function freeSpace() {
+  const edge = (selector, side) => document.querySelector(selector).getBoundingClientRect()[side] - hero.getBoundingClientRect().top;
+  return current
+    ? { top: edge('.top', 'bottom'), bottom: edge('#card', 'top') }
+    : { top: edge('#intro', 'bottom'), bottom: edge('#places', 'top') };
+}
+
 for (const { id, name } of STOPS) {
   const button = make('button', { type: 'button', textContent: name, onclick: () => go(id) });
   button.dataset.stop = id;
@@ -81,7 +89,7 @@ hero.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) go(
 
 try {
   const { createWorld } = await import('./world.js');
-  world = createWorld(document.querySelector('#world'), STOPS, { moving, onPick: go });
+  world = createWorld(document.querySelector('#world'), STOPS, { moving, onPick: go, freeSpace });
   for (const button of places.children) world.attachLabel(button.dataset.stop, button);
   if (night) world.setNight(true);
   if (current) world.goTo(current);
