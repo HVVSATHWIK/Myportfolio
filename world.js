@@ -62,6 +62,11 @@ async function readIsland() {
     g.setAttribute('position', new BufferAttribute(padded, 4, true));
     g.setIndex(new BufferAttribute(undo(`${name}.index`, corners, 1, points > 65535 ? Uint32Array : Uint16Array), 1));
     if (head.parts[`${name}.uv`]) g.setAttribute('uv', new BufferAttribute(undo(`${name}.uv`, points, 2, Uint16Array), 2, true));
+    if (head.parts[`${name}.rock`]) {
+      const from = slice(`${name}.rock`); const out = new Uint8Array(points * 4); // rock, side, unused, unused
+      for (let c = 0; c < 2; c++) for (let i = 0, v = 0; i < points; i++) out[i * 4 + c] = v = (v + from[c * points + i]) & 255;
+      g.setAttribute('rock', new BufferAttribute(out, 4, true));
+    }
     if (head.parts[`${name}.day`]) {
       g.setAttribute('day', new BufferAttribute(colours(`${name}.day`, points), 4, true));
       g.setAttribute('night', new BufferAttribute(colours(`${name}.night`, points), 4, true));
@@ -89,12 +94,13 @@ export async function createWorld(canvas, { moving, onReady }) {
     return texture;
   };
   const size = weak ? '-s' : '';
+  const ground = phone ? '-s' : ''; // The ground is seen from close by, so only phones get the small one.
   const [{ head, geometry }, ...maps] = await Promise.all([
     readIsland(),
-    load(`terrain-day${size}.webp`), load(`terrain-night${size}.webp`), load(`build-day${size}.webp`), load(`build-night${size}.webp`),
-    load('clouds.webp', true), load('waves.webp', true), load('shallows.webp'), load('veer.webp'), load('veer-depth.webp'),
+    load(`terrain-day${ground}.webp`), load(`terrain-night${ground}.webp`), load(`build-day${size}.webp`), load(`build-night${size}.webp`),
+    load('clouds.webp', true), load('waves.webp', true), load('shallows.webp'), load('veer.webp'), load('veer-depth.webp'), load('stone.webp', true),
   ]);
-  const [terrainDay, terrainNight, buildDay, buildNight, clouds, waves, shallows, photo, depth] = maps;
+  const [terrainDay, terrainNight, buildDay, buildNight, clouds, waves, shallows, photo, depth, stone] = maps;
 
   const time = { value: 0 };
   const night = { value: 0 };
@@ -131,6 +137,21 @@ export async function createWorld(canvas, { moving, onReady }) {
     fragmentShader: `uniform sampler2D uDay, uDark; varying vec2 vUv; ${HAZE}
       void main() { gl_FragColor = vec4(finish(mix(texture2D(uDay, vUv).rgb, texture2D(uDark, vUv).rgb, uNight)), 1.0); }`,
   });
+  // The ground is the same, with a fine stone grain over bare rock, so cliffs stay crisp up close.
+  const groundMaterial = baked(terrainDay, terrainNight);
+  groundMaterial.uniforms.uStone = { value: stone };
+  groundMaterial.vertexShader = groundMaterial.vertexShader.replace('varying vec2 vUv;', 'attribute vec4 rock; varying vec2 vRock; varying vec3 vHome; varying vec2 vUv;').replace('vUv = uv;', 'vUv = uv; vRock = rock.xy; vHome = p;');
+  groundMaterial.fragmentShader = groundMaterial.fragmentShader.replace('varying vec2 vUv;', 'uniform sampler2D uStone; varying vec2 vRock; varying vec3 vHome; varying vec2 vUv;').replace(/void main\(\)[^]*$/, `
+    void main() {
+      vec3 c = mix(texture2D(uDay, vUv).rgb, texture2D(uDark, vUv).rgb, uNight);
+      if (vRock.x > 0.02) {
+        vec2 at = vHome.xy * vec2(1.0, -1.0); vec2 other = vec2(vHome.z, -vHome.y);
+        float facing = smoothstep(0.35, 0.65, vRock.y);
+        float s = mix(texture2D(uStone, at * 0.62).r, texture2D(uStone, other * 0.62 + 0.37).r, facing);
+        c *= 1.0 + (s - 0.5) * 0.8 * vRock.x;
+      }
+      gl_FragColor = vec4(finish(c), 1.0);
+    }`);
   const plantMaterial = new ShaderMaterial({
     side: DoubleSide,
     uniforms: { uNight: night, uTime: time },
@@ -160,7 +181,7 @@ export async function createWorld(canvas, { moving, onReady }) {
     return mesh;
   };
   addSolid(geometry('build'), baked(buildDay, buildNight)).frustumCulled = false;
-  addSolid(geometry('terrain'), baked(terrainDay, terrainNight)).frustumCulled = false;
+  addSolid(geometry('terrain'), groundMaterial).frustumCulled = false;
   // Plants are most of the work. Cut them into patches, so patches out of view are skipped.
   {
     const whole = geometry('plants');
