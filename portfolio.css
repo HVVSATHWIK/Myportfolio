@@ -96,6 +96,11 @@ h1 { font-size: clamp(2.75rem, 5.5vw, 5.75rem); line-height: 1; }
 .mail { font-size: clamp(1.25rem, 2.2vw, 1.75rem); }
 .last .hold { align-items: center; }
 
+.copy:focus { outline: none; }
+.arriving { animation: arrive 0.8s 0.55s both; }
+.still .arriving { animation: none; }
+@keyframes arrive { from { opacity: 0; } }
+
 /* Names over the island on the first screen. */
 #labels a { position: absolute; left: 0; top: 0; padding-bottom: 1.9rem; font-size: 0.9375rem; font-weight: 600; text-decoration: none; text-shadow: 0 0 0.75rem rgb(7 15 28 / 0.75), 0 0 2px rgb(7 15 28 / 0.6); white-space: nowrap; }
 #labels a::after { content: ''; position: absolute; left: 50%; bottom: 0.3rem; width: 1px; height: 1.4rem; background: currentColor; }

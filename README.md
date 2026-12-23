@@ -9,12 +9,13 @@ Plain HTML, CSS and JavaScript with no build step.
 | `index.html` | All the words, projects and links |
 | `scenes.js` | Where the camera stands for each section, and the time of day |
 | `world.js` | The island, sea, sky and hologram |
+| `life.js` | The people and the gulls |
 | `main.js` | Ties the scroll position to the camera |
 | `island/` | The Python scripts that model the island and work out its light |
 
 ## How it stays fast
 
-Light and shadows are worked out ahead of time in Blender, once for sunset and once for night, and stored in textures. The browser only blends the two. Before the first picture appears, the page times itself and picks a picture size the machine can keep up with. It draws nothing while the island is out of view.
+Light and shadows are worked out ahead of time in Blender, once for sunset and once for night, and stored in textures. The browser only blends the two. Before the first picture appears, the page times itself and picks a picture size the machine can keep up with. It draws at full speed only while the view moves, reuses the last water reflection while it stands still, and stops drawing when nobody has touched the page for 40 seconds or the island is out of view.
 
 The motion button pauses everything, and visitors whose device asks for less motion start with it paused. Without WebGL, a picture of the island takes its place.
 
@@ -32,6 +33,7 @@ pip install bpy numpy scipy pillow opencv-python
 cd island
 python photo.py            # cuts out the photo for the hologram
 python build.py bake 1     # models the island and bakes its light
+python build.py crops      # grows the greenhouse plants and bakes theirs
 python pack.py             # writes assets/island
 ```
 

@@ -1,6 +1,7 @@
 import {
-  AddEquation, BufferAttribute, BufferGeometry, CircleGeometry, CustomBlending, CylinderGeometry, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Points, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, TextureLoader, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
+  AddEquation, BufferAttribute, BufferGeometry, CircleGeometry, CustomBlending, CylinderGeometry, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Points, RepeatWrapping, Scene, ShaderMaterial, Sphere, SphereGeometry, TextureLoader, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
+import { createLife } from './life.js';
 import { SCENES } from './scenes.js';
 
 const ASSETS = 'assets/island/';
@@ -74,7 +75,7 @@ export async function createWorld(canvas, { moving, onReady }) {
   const small = matchMedia('(max-width: 59.99rem)');
   const phone = Math.min(screen.width, screen.height) < 600;
   const weak = phone || (navigator.hardwareConcurrency ?? 8) <= 4 || (navigator.deviceMemory ?? 8) <= 4;
-  const renderer = new WebGLRenderer({ canvas, antialias: !phone, powerPreference: 'high-performance', stencil: false });
+  const renderer = new WebGLRenderer({ canvas, antialias: !phone, powerPreference: 'low-power', stencil: false });
   const gl = renderer.getContext();
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const software = /swiftshader|llvmpipe|basic render/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
@@ -104,20 +105,25 @@ export async function createWorld(canvas, { moving, onReady }) {
 
   // ---- the island
   const PLACE = `vec3 p = position * ${head.span.toFixed(1)} + vec3(${head.lo[0].toFixed(1)}, ${head.lo[2].toFixed(1)}, ${(-head.lo[1] - head.span).toFixed(1)});`;
-  const mirror = { value: 1 }; // -1 while drawing the reflection
   const HAZE = /* glsl */`
-    uniform float uNight, uMirror; varying vec3 vWorld; ${SKY} ${GRAIN}
+    uniform float uNight; varying vec3 vWorld; ${SKY} ${GRAIN}
     vec3 finish(vec3 c) {
-      if (vWorld.y * uMirror < -0.02 && uMirror < 0.0) discard;
+      #ifdef MIRROR
+        if (vWorld.y > 0.02) discard;
+      #endif
       vec3 away = vWorld - cameraPosition; float far = length(away);
       return mix(c, skyColour(vec3(away.x / far, 0.02, away.z / far), uNight), 1.0 - exp(-far * mix(0.0045, 0.0030, uNight))) + grain(gl_FragCoord.xy);
     }`;
   const TO_SCREEN = /* glsl */`
-    vec4 w = modelMatrix * vec4(p, 1.0); w.y *= uMirror; vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;`;
+    vec4 w = modelMatrix * vec4(p, 1.0); 
+    #ifdef MIRROR
+      w.y = -w.y;
+    #endif
+    vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;`;
   const baked = (dayMap, nightMap) => new ShaderMaterial({
     side: DoubleSide,
-    uniforms: { uDay: { value: dayMap }, uDark: { value: nightMap }, uNight: night, uMirror: mirror, uTime: time },
-    vertexShader: `uniform float uMirror, uTime; varying vec2 vUv; varying vec3 vWorld;
+    uniforms: { uDay: { value: dayMap }, uDark: { value: nightMap }, uNight: night, uTime: time },
+    vertexShader: `uniform float uTime; varying vec2 vUv; varying vec3 vWorld;
       void main() { ${PLACE} vUv = uv;
         vec2 b = (p.xz - vec2(2.35, 10.2)) * vec2(1.0, 0.62); // the boat rocks on the water
         if (dot(b, b) < 0.34 && p.x > 1.93 && p.y > -0.3 && p.y < 0.6) p.y += sin(uTime * 1.3 + p.z * 0.9) * 0.022;
@@ -127,8 +133,8 @@ export async function createWorld(canvas, { moving, onReady }) {
   });
   const plantMaterial = new ShaderMaterial({
     side: DoubleSide,
-    uniforms: { uNight: night, uMirror: mirror, uTime: time },
-    vertexShader: `attribute vec4 day, night; uniform float uMirror, uTime, uNight; varying vec3 vWorld, vColour;
+    uniforms: { uNight: night, uTime: time },
+    vertexShader: `attribute vec4 day, night; uniform float uTime, uNight; varying vec3 vWorld, vColour;
       void main() { ${PLACE} vColour = mix(day.rgb, night.rgb, uNight);
         float bend = day.a * day.a * 0.055; // the wind moves treetops most
         p.x += (sin(uTime * 1.1 + p.x * 0.7 + p.z * 0.5) + 0.35 * sin(uTime * 3.1 + p.x * 4.0 + p.y * 3.0)) * bend;
@@ -136,12 +142,45 @@ export async function createWorld(canvas, { moving, onReady }) {
         ${TO_SCREEN} }`,
     fragmentShader: `varying vec3 vColour; ${HAZE} void main() { gl_FragColor = vec4(finish(vColour), 1.0); }`,
   });
-  const solid = [
-    new Mesh(geometry('build'), baked(buildDay, buildNight)),
-    new Mesh(geometry('terrain'), baked(terrainDay, terrainNight)),
-    new Mesh(geometry('plants'), plantMaterial),
-  ];
-  for (const mesh of solid) { mesh.frustumCulled = false; island.add(mesh); }
+  const solid = [];
+  const reflections = new Map();
+  // `sharp` is for the picture itself, `mirrored` for its reflection. The reflection's
+  // shader has to throw points away, which slows a card down, so the picture gets one that does not.
+  const addSolid = (g, material) => {
+    if (!reflections.has(material)) {
+      const reflected = material.clone();
+      reflected.uniforms = material.uniforms;
+      reflected.defines = { MIRROR: 1 };
+      reflections.set(material, reflected);
+    }
+    const mesh = new Mesh(g, material);
+    mesh.userData = { sharp: material, reflected: reflections.get(material) };
+    solid.push(mesh);
+    island.add(mesh);
+    return mesh;
+  };
+  addSolid(geometry('build'), baked(buildDay, buildNight)).frustumCulled = false;
+  addSolid(geometry('terrain'), baked(terrainDay, terrainNight)).frustumCulled = false;
+  // Plants are most of the work. Cut them into patches, so patches out of view are skipped.
+  {
+    const whole = geometry('plants');
+    const index = whole.index.array; const at = whole.attributes.position;
+    const size_ = head.span; const cells = new Map();
+    for (let i = 0; i < index.length; i += 3) {
+      const x = at.getX(index[i]) * size_ + head.lo[0]; const z = at.getZ(index[i]) * size_ - head.lo[1] - size_;
+      const key = Math.floor((x + 14) / 4) * 10 + Math.floor((z + 14) / 4);
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(index[i], index[i + 1], index[i + 2]);
+    }
+    for (const [key, corners] of cells) {
+      const patch = new BufferGeometry();
+      for (const name of ['position', 'day', 'night']) patch.setAttribute(name, whole.attributes[name]);
+      patch.setIndex(new BufferAttribute(new Uint32Array(corners), 1));
+      // Bounds are measured in the stored 0 to 1 numbers, so give them by hand, with room for the wind.
+      patch.boundingSphere = new Sphere(new Vector3(Math.floor(key / 10) * 4 - 12, 3.4, (key % 10) * 4 - 12), 6);
+      addSolid(patch, plantMaterial);
+    }
+  }
 
   // ---- the sky
   const sky = new Mesh(new SphereGeometry(300, 32, 20), new ShaderMaterial({
@@ -295,19 +334,36 @@ export async function createWorld(canvas, { moving, onReady }) {
   dust.frustumCulled = false;
   hologram.add(dust);
 
+  const life = createLife({ head, night, sky: SKY });
+  island.add(...life.ground);
+  scene.add(life.air);
+
   // ---- camera, driven by where the page is scrolled to
   const names = Object.keys(SCENES);
   const shots = names.map((name) => {
-    const { from, to, ...rest } = SCENES[name];
-    const [x, y, z] = from;
-    return { ...rest, name, angle: Math.atan2(x, z), reach: Math.hypot(x, z), height: y, to: new Vector3(...to) };
+    const { from: [x, y, z], to: [tx, ty, tz], night: dark, side, spin = false, photo: shown = 1 } = SCENES[name];
+    const reach = Math.hypot(x, z);
+    return { angle: Math.atan2(x, z), reach, height: y, tx, ty, tz, dark, side, spin: spin ? 1 : 0, shown, far: Math.hypot(x - tx, y - ty, z - tz) };
   });
-  for (let i = 1; i < shots.length; i++) { // always turn the short way round
-    while (shots[i].angle - shots[i - 1].angle > Math.PI) shots[i].angle -= 2 * Math.PI;
-    while (shots[i].angle - shots[i - 1].angle < -Math.PI) shots[i].angle += 2 * Math.PI;
+  const short = (from, to) => to + Math.round((from - to) / (2 * Math.PI)) * 2 * Math.PI; // always turn the short way round
+  for (let i = 1; i < shots.length; i++) shots[i].angle = short(shots[i - 1].angle, shots[i].angle);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = (t) => t * t * (3 - 2 * t);
+  function blend(a, b, t) {
+    const out = {};
+    for (const key of Object.keys(shots[0])) out[key] = lerp(a[key], b[key], t);
+    out.height += Math.sin(Math.PI * t) * Math.min(Math.hypot(b.tx - a.tx, b.ty - a.ty, b.tz - a.tz), 8) * 0.13; // rise a little on the way
+    return out;
   }
+  function shotAt(position) {
+    const i = Math.min(Math.floor(position), shots.length - 2);
+    return blend(shots[i], shots[i + 1], ease(position - i));
+  }
+  let started = false;
   let wanted = 0; // where the page is
   let at = 0; // where the camera is, following behind
+  let flight = null; // a direct trip to a place that was clicked
+  let shot = shots[0];
   let show = 0; // how much of the hologram has appeared
   let turn = 0; // how far the island has been turned by hand
   let speed = 0;
@@ -319,35 +375,29 @@ export async function createWorld(canvas, { moving, onReady }) {
   const look = new Vector2(); const looking = new Vector2();
   const target = new Vector3();
   const pivot = new Vector3();
-  const lerp = (a, b, t) => a + (b - a) * t;
-
   function place() {
-    const i = Math.min(Math.floor(at), shots.length - 2);
-    const f = at - i; const t = f * f * (3 - 2 * f);
-    const a = shots[i]; const b = shots[i + 1];
+    if (flight) {
+      const goal = shotAt(at);
+      shot = blend(flight.from, { ...goal, angle: short(flight.from.angle, goal.angle) }, ease(flight.t));
+    } else shot = shotAt(at);
     const portrait = Math.max(0, 1.15 - camera.aspect); // step back on tall screens
-    const far = (s) => 1 + portrait * (s.spin ? 0.95 : 0.32);
-    const angle = lerp(a.angle, b.angle, t);
-    target.lerpVectors(a.to, b.to, t);
-    const hop = Math.sin(Math.PI * t) * Math.min(a.to.distanceTo(b.to), 8) * 0.13;
-    const own = (s) => new Vector3(Math.sin(s.angle) * s.reach, s.height, Math.cos(s.angle) * s.reach).sub(s.to).length() * far(s);
-    camera.position.set(Math.sin(angle) * lerp(a.reach, b.reach, t), lerp(a.height, b.height, t) + hop, Math.cos(angle) * lerp(a.reach, b.reach, t));
+    target.set(shot.tx, shot.ty, shot.tz);
+    camera.position.set(Math.sin(shot.angle) * shot.reach, shot.height, Math.cos(shot.angle) * shot.reach);
     const reach = camera.position.distanceTo(target);
-    camera.position.sub(target).multiplyScalar(lerp(own(a), own(b), t) / lerp(own(a) / far(a), own(b) / far(b), t)).add(target);
+    camera.position.sub(target).multiplyScalar(1 + portrait * lerp(0.32, 0.95, shot.spin)).add(target);
     camera.position.x += looking.x * reach * 0.022;
     camera.position.y = Math.max(camera.position.y - looking.y * reach * 0.012, 0.8);
     camera.lookAt(target);
-    const side = lerp(a.side, b.side, t);
-    if (small.matches) camera.setViewOffset(width, height, 0, height * lerp(a.spin ? 0.1 : 0.2, b.spin ? 0.1 : 0.2, t), width, height);
-    else camera.setViewOffset(width, height, -width * side * 0.5, 0, width, height);
-    night.value = lerp(a.night, b.night, t);
+    if (small.matches) camera.setViewOffset(width, height, 0, height * lerp(0.2, 0.1, shot.spin), width, height);
+    else camera.setViewOffset(width, height, -width * shot.side * 0.5, 0, width, height);
+    night.value = shot.dark;
 
-    const shown = show * show * (3 - 2 * show) * lerp(a.photo ?? 1, b.photo ?? 1, t);
+    const shown = ease(show) * shot.shown;
     holoUniforms.uShow.value = shown;
     hologram.visible = shown > 0.01;
 
     // The island turns about its middle from afar, and about the subject up close.
-    pivot.copy(target).multiplyScalar(lerp(a.spin ? 0 : 1, b.spin ? 0 : 1, t));
+    pivot.copy(target).multiplyScalar(1 - shot.spin);
     pivot.y = 0;
     island.rotation.y = turn;
     island.position.set(pivot.x - (pivot.x * Math.cos(turn) + pivot.z * Math.sin(turn)), 0, pivot.z - (-pivot.x * Math.sin(turn) + pivot.z * Math.cos(turn)));
@@ -358,6 +408,7 @@ export async function createWorld(canvas, { moving, onReady }) {
   }
 
   // ---- drawing, at a size this machine can keep up with
+  let mirroredView = ''; // the view the reflection was last drawn for
   const SIZES = [2, 1.6, 1.3, 1.1, 1, 0.85, 0.7, 0.55];
   let level = Math.max(SIZES.findIndex((s) => s <= Math.min(devicePixelRatio, weak ? 1.3 : 1.6)), 0);
   let mirrored = !software && !phone;
@@ -371,26 +422,33 @@ export async function createWorld(canvas, { moving, onReady }) {
     const w = canvas.width; const h = canvas.height;
     mirrorImage.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
     seaUniforms.uScreen.value.set(w, h);
+    mirroredView = '';
     pixels.value = h / (2 * Math.tan((camera.fov * Math.PI) / 360));
     dirty = true;
+    wake();
+  }
+  function drawReflection() {
+    const others = [sky, sea, glows, hologram, life.air, ...life.ground].filter((o) => o.visible);
+    for (const o of others) o.visible = false;
+    for (const mesh of solid) { mesh.material = mesh.userData.reflected; mesh.userData.culled = mesh.frustumCulled; mesh.frustumCulled = false; }
+    renderer.setRenderTarget(mirrorImage);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    for (const mesh of solid) { mesh.material = mesh.userData.sharp; mesh.frustumCulled = mesh.userData.culled; }
+    for (const o of others) o.visible = true;
   }
   function draw() {
     place();
     camera.updateMatrixWorld();
     seaUniforms.uHasMirror.value = mirrored ? 1 : 0;
     if (mirrored) {
-      const photoOn = hologram.visible;
-      sky.visible = sea.visible = glows.visible = hologram.visible = false;
-      mirror.value = -1;
-      renderer.setRenderTarget(mirrorImage);
-      renderer.setClearColor(0x000000, 0);
-      renderer.clear();
-      renderer.render(scene, camera);
-      renderer.setRenderTarget(null);
-      mirror.value = 1;
-      sky.visible = sea.visible = glows.visible = true;
-      hologram.visible = photoOn;
+      // The reflection only changes when the view does, so while nothing moves the last one is used again.
+      const view = [...camera.position, ...camera.quaternion, camera.view?.offsetX, camera.view?.offsetY, turn, night.value, width, height, level].join();
+      if (view !== mirroredView) { mirroredView = view; drawReflection(); }
     }
+    life.update(time.value);
     renderer.render(scene, camera);
     placeLabels();
   }
@@ -414,7 +472,7 @@ export async function createWorld(canvas, { moving, onReady }) {
     const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // Returns once the drawing is really done.
     const cost = () => {
       let best = Infinity;
-      for (let i = 0; i < 3; i++) { const start = performance.now(); draw(); wait(); best = Math.min(best, performance.now() - start); }
+      for (let i = 0; i < 3; i++) { const start = performance.now(); mirroredView = ''; draw(); wait(); best = Math.min(best, performance.now() - start); }
       return best;
     };
     at = 0; draw(); wait();
@@ -428,43 +486,57 @@ export async function createWorld(canvas, { moving, onReady }) {
   }
 
   let settled = 0;
-  let last = 0; let slow = 0; let idle = 0;
-  function frame(now) {
+  // ---- the clock. Full speed only while the view moves. At rest, water, wind and
+  // people run at half the pictures. With nobody at the page for a while, the scene
+  // settles and drawing stops completely until the next touch.
+  let last = 0; let slow = 0; let owed = 0; let life_ = 1;
+  let running = false; let rushed = false; let touched = performance.now();
+  function wake() {
+    if (running || !started) return;
+    running = true;
+    last = performance.now();
     requestAnimationFrame(frame);
-    if (now - last < 12) return; // Fast screens do not need more than about 75 pictures a second.
+  }
+  function touch() { touched = performance.now(); wake(); }
+  for (const kind of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus']) addEventListener(kind, touch, { passive: true });
+  function frame(now) {
+    if (!awake) { running = false; return; }
+    if (now - last < 12) { requestAnimationFrame(frame); return; } // Fast screens do not need more than about 75 pictures a second.
     const since = (now - last) / 1000; last = now;
     const gap = Math.min(since, 0.1);
-    if (!awake) { slow = 0; return; }
-    const follow = still ? 1 : 1 - Math.exp(-gap * 5.5);
     const before = at;
-    at = still ? wanted : lerp(at, wanted, follow);
+    at = still ? wanted : lerp(at, wanted, 1 - Math.exp(-gap * 5.5));
     if (Math.abs(at - wanted) < 0.0004) at = wanted;
+    if (flight) { flight.t += gap / flight.time; if (flight.t >= 1) flight = null; }
     looking.lerp(look, 1 - Math.exp(-gap * 3));
     show = still ? 1 : Math.min(show + gap * 0.55, 1);
+    const turned = turn;
     if (!held) {
       const whole = Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
-      const near = shots[Math.round(at)];
       turn += speed * gap;
-      speed *= Math.exp(-gap * 2.1);
-      if (!near.spin) { turn = lerp(turn, whole, 1 - Math.exp(-gap * 3.2)); speed *= 0.8; }
+      speed = Math.abs(speed) < 0.002 ? 0 : speed * Math.exp(-gap * 2.1);
+      if (!shots[Math.round(at)].spin) {
+        turn = Math.abs(turn - whole) < 0.0005 ? whole : lerp(turn, whole, 1 - Math.exp(-gap * 3.2));
+        speed *= 0.8;
+      }
     }
-    const busy = !still || dirty || held || before !== at || Math.abs(speed) > 0.001 || Math.abs(turn - Math.round(turn / (2 * Math.PI)) * 2 * Math.PI) > 0.001;
-    if (!busy) return;
-    if (!still) time.value += gap;
-    idle += gap;
-    const travelling = dirty || held || before !== at || Math.abs(speed) > 0.001 || show < 1;
-    if (frugal && !travelling && idle < 0.12) return;
-    idle = 0;
-    draw();
-    dirty = false;
-    // Step the picture size down if frames still come late.
-    if (since > 0.3) slow = 0; // The window was covered or in the background, which says nothing about speed.
-    else slow = gap > 0.0235 ? slow + (gap > 0.045 ? 2.5 : 1) : Math.max(slow - 0.4, 0);
+    const rush = dirty || held || flight !== null || before !== at || turned !== turn || show < 1 || looking.distanceToSquared(look) > 0.0004;
+    const alone = now - touched > (document.hasFocus() ? 40000 : 8000);
+    life_ = still ? 0 : Math.max(0, Math.min(1, life_ + (alone ? -gap / 2.5 : gap / 0.8)));
+    if (!rush && life_ === 0) { running = false; if (owed) { owed = 0; draw(); } return; }
+    time.value += gap * ease(life_);
+    owed += gap;
+    if (rush || owed > (frugal ? 0.12 : 0.03)) { owed = 0; draw(); dirty = false; }
+    // Step the picture size down if frames come late while the view moves.
+    // A very long gap means the window was covered, which says nothing about speed.
+    if (rush && rushed && since < 0.3) slow = gap > 0.0235 ? slow + (gap > 0.045 ? 2.5 : 1) : Math.max(slow - 0.4, 0);
+    rushed = rush;
     if (slow > 24) {
       slow = 0;
       if (mirrored && level >= 3) mirrored = false; else if (level < SIZES.length - 1) { level += 1; resize(); } else { mirrored = false; frugal = true; }
       dirty = true;
     }
+    if (rush) requestAnimationFrame(frame); else setTimeout(() => requestAnimationFrame(frame), frugal ? 100 : 20);
   }
 
   // ---- turning the island by hand
@@ -496,16 +568,25 @@ export async function createWorld(canvas, { moving, onReady }) {
   new ResizeObserver(resize).observe(canvas);
   resize();
   renderer.compile(scene, camera);
-  requestAnimationFrame((now) => { last = now; settle(); at = wanted; draw(); onReady(); requestAnimationFrame(frame); });
+  requestAnimationFrame(() => { settle(); at = wanted; draw(); onReady(); started = true; touch(); });
 
   return {
-    scrollTo(position) { wanted = Math.max(0, Math.min(shots.length - 1, position)); if (still) dirty = true; },
-    setAwake(on) { if (on && !awake) dirty = true; awake = on; },
-    setMotion(on) { still = !on; holoUniforms.uGlitch.value = on ? 1 : 0; dirty = true; },
-    turnBy(amount) { if (still) turn += amount; else speed += amount * 2.1; dirty = true; },
-    addLabel(node, position) { labels.push({ node, at: new Vector3(...position) }); dirty = true; },
+    scrollTo(position) { wanted = Math.max(0, Math.min(shots.length - 1, position)); if (still) dirty = true; wake(); },
+    setAwake(on) { if (on && !awake) dirty = true; awake = on; if (on) wake(); },
+    // Go straight to a place, without passing the ones in between.
+    flyTo(position) {
+      if (still || !started) { wanted = position; dirty = true; wake(); return; }
+      const from = { ...shot }; const goal = shots[position];
+      const way = Math.hypot(goal.tx - from.tx, goal.ty - from.ty, goal.tz - from.tz) + Math.abs(goal.far - from.far) * 0.5;
+      flight = { from, t: 0, time: Math.max(1.3, Math.min(2.6, 1.2 + way * 0.09)) };
+      wanted = at = position;
+      touch();
+    },
+    setMotion(on) { still = !on; holoUniforms.uGlitch.value = on ? 1 : 0; dirty = true; wake(); },
+    turnBy(amount) { if (still) turn += amount; else speed += amount * 2.1; dirty = true; wake(); },
+    addLabel(node, position) { labels.push({ node, at: new Vector3(...position) }); dirty = true; wake(); },
     // For taking pictures of the page: jump to a place without waiting.
-    snapshot(position, seconds = 3, size = 0) { if (size) { renderer.setPixelRatio(size); renderer.setSize(width, height, false); pixels.value = canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)); mirrored = true; mirrorImage.setSize(canvas.width / 2, canvas.height / 2); seaUniforms.uScreen.value.set(canvas.width, canvas.height); } wanted = at = position; show = 1; time.value = seconds; awake = false; looking.set(0, 0); draw(); },
-    get stats() { return { size: SIZES[level], mirrored, frugal, settled, turn, at }; },
+    snapshot(position, seconds = 3, size = 0) { if (size) { renderer.setPixelRatio(size); renderer.setSize(width, height, false); pixels.value = canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)); mirrored = true; mirrorImage.setSize(canvas.width / 2, canvas.height / 2); seaUniforms.uScreen.value.set(canvas.width, canvas.height); } flight = null; wanted = at = position; show = 1; mirroredView = ''; time.value = seconds; awake = false; looking.set(0, 0); draw(); },
+    get stats() { return { size: SIZES[level], mirrored, frugal, settled, turn, at, running, flying: flight !== null, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
   };
 }
