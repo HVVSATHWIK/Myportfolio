@@ -27,22 +27,33 @@ def quant(co): return np.round((co-LO)/SPAN*65535).clip(0,65535).astype(np.uint1
 for n in('terrain','build','plants'):
     d=np.load(O+n+'.npz'); L=d['tri_loop']; V=d['loop_vert']; co=d['co']; tri=V[L]
     p=co[tri]; area=np.linalg.norm(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1); keep=(area>1e-9)&~(p[...,2].max(1)<-.75)
+    if n=='build': keep&=~np.load(O+'crop_mask.npy')
     if n=='build': keep&=~((p[...,2].max(1)-height(p[...,0],p[...,1]).max(1))<-.06)       # buried
     L=L[keep]; tri=tri[keep]
+    if n=='plants':
+        e=np.load(O+'crops.npz'); k=len(co); co=np.concatenate([co,e['co']]); tri=np.concatenate([tri,e['loop_vert'][e['tri_loop']]+k]); crop=np.arange(len(co))>=k
     if 'uv' in d and n!='plants':
         uv=np.round(d['uv'][L.ravel()]*65535).clip(0,65535).astype(np.uint16); key=np.concatenate([tri.reshape(-1,1).astype(np.int64),uv.astype(np.int64)],1); u,ix,inv=np.unique(key,axis=0,return_index=True,return_inverse=True)
         o,idx=order(inv.reshape(-1),len(u)); pos=co[u[o,0]]; put(n+'.uv',planes(uv[ix][o],24))
     else:
         u,ix,inv=np.unique(tri.ravel(),return_index=True,return_inverse=True); pos=co[u]
         o,idx=order(inv.reshape(-1),len(u)); u=u[o]; pos=pos[o]
-        up=np.clip(np.nan_to_num(pos[:,2]-height(pos[:,0],pos[:,1]),nan=0),0,2.5)/2.5
+        up=np.clip(np.nan_to_num(pos[:,2]-height(pos[:,0],pos[:,1]),nan=0),0,2.5)/2.5; up[crop[u]]=np.clip((pos[crop[u],2]-1.0)*.35,0,.3)
         for w in('day','night'):
-            c=np.load(O+f'plants_{w}.npy')[u]; put('plants.'+w,(np.diff(np.concatenate([u8(tone(c*EXPO[w]*1.15)),u8(up)[:,None]],1).astype(np.int16),axis=0,prepend=0)&255).astype(np.uint8).T.copy())
+            c=np.concatenate([np.load(O+f'plants_{w}.npy')[:,:3],np.load(O+f'crops_{w}.npy')[:,:3]*(1.0 if w=='day' else 1.25)])[u]; put('plants.'+w,(np.diff(np.concatenate([u8(tone(c*EXPO[w]*1.15)),u8(up)[:,None]],1).astype(np.int16),axis=0,prepend=0)&255).astype(np.uint8).T.copy())
     put(n+'.pos',planes(quant(pos),24)); put(n+'.index',planes(idx[:,None],24)); meta[n]=[len(pos),len(idx)]; print(n,len(pos),'points',len(idx)//3,'triangles')
 LAMPS=[(.5,-6.9),(1.15,-5.6),(-.25,-4.9),(.4,-3.6),(2.4,-1.75),(-2.3,-1.35),(-3.2,-2.75),(3.5,-2.1),(1.4,1.1),(2.4,2.3),(-1.0,1.2),(-2.6,1.75),(.95,2.0),(-.9,3.2)]
 b=np.load(O+'build.npz')['co']; top=b[b[:,2].argmax()]
 lamps=[[x,round(float(height(x,y))+.47,3),-y] for x,y in LAMPS]+[[1.88,.77,11.42]]
-head=json.dumps({'lo':LO.tolist(),'span':SPAN,'parts':meta,'lamps':lamps,'beacon':[round(float(top[0]),3),round(float(top[2]),3),round(float(-top[1]),3)]}).encode(); head+=b' '*(-len(head)%4)
+def smooth(p,n):
+    p=np.array(p,float); q=np.concatenate([[2*p[0]-p[1]],p,[2*p[-1]-p[-2]]]); o=[]
+    for k in range(1,len(q)-2):
+        for s in np.linspace(0,1,12,endpoint=False): a,b,c,d=q[k-1:k+3]; o.append(.5*(2*b+(c-a)*s+(2*a-5*b+4*c-d)*s*s+(3*b-a-3*c+d)*s**3))
+    o=np.array(o+[p[-1]]); g=np.r_[0,np.cumsum(np.linalg.norm(np.diff(o,axis=0),axis=1))]; return np.stack([np.interp(np.linspace(0,g[-1],n),g,o[:,k]) for k in range(2)],1),g[-1]
+walks=[]
+for p in([(1.05,-7.4),(1.0,-6.8),(.2,-4.6),(.03,-2.95)],[(1.75,-1.62),(3.0,-2.4),(3.55,-2.72)],[(-1.45,.75),(-1.4,1.8),(-3.0,2.15)],[(-3.73,-5.12),(-4.67,-5.46),(-5.55,-5.79)]):
+    q,length=smooth(p,32); walks.append({'length':round(float(length),2),'at':[[round(float(x),3),round(float(height(x,y)),3),round(float(-y),3)] for x,y in q]})
+head=json.dumps({'lo':LO.tolist(),'span':SPAN,'parts':meta,'lamps':lamps,'walks':walks,'beacon':[round(float(top[0]),3),round(float(top[2]),3),round(float(-top[1]),3)]}).encode(); head+=b' '*(-len(head)%4)
 raw=struct.pack('<I',len(head))+head+b''.join(blobs); open(W+'island.dat','wb').write(gzip.compress(raw,9,mtime=0))
 # how deep the water is, for the shallows and foam
 g=np.linspace(-14,14,256); X,Y=np.meshgrid(g,-g); z=np.nan_to_num(height(X,Y),nan=-2); Image.fromarray(u8(gaussian_filter(np.clip(1+z/1.6,0,1),1.0))).save(W+'shallows.webp',lossless=True)

@@ -59,6 +59,24 @@ addEventListener('scroll', () => {
 new ResizeObserver(measure).observe(document.body);
 addEventListener('resize', measure);
 
+// Links to a place on the island fly straight there, instead of scrolling past the others.
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href^="#"]');
+  if (!link || !world || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const to = scenes.findIndex((scene) => `#${scene.id}` === link.hash);
+  if (to < 0) return;
+  e.preventDefault();
+  history.pushState(null, '', to ? link.hash : location.pathname);
+  world.flyTo(to);
+  scrollTo({ top: marks[to].start + (marks[to].end - marks[to].start) * 0.3, behavior: 'instant' });
+  const copy = scenes[to].querySelector('.copy');
+  copy.classList.remove('arriving');
+  void copy.offsetWidth; // Restarts the fade.
+  copy.classList.add('arriving');
+  copy.tabIndex = -1;
+  copy.focus({ preventScroll: true });
+});
+
 function setMotion(on) {
   moving = on;
   root.classList.toggle('still', !on);
