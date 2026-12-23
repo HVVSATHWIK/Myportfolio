@@ -4,7 +4,7 @@ from PIL import Image
 from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import gaussian_filter
 HERE=os.path.dirname(os.path.abspath(__file__))+'/'; O=HERE+'out/'; W=HERE+'../assets/island/'
-EXPO={'day':1.45,'night':2.3}
+EXPO={'day':1.45,'night':2.7}
 def tone(c):
     c=np.maximum(c,0); l=c.max(-1,keepdims=True); f=lambda x:np.clip((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0,1); a=f(c)*.45+.55*c/np.maximum(l,1e-9)*f(l); return np.where(a<.0031308,a*12.92,1.055*np.maximum(a,1e-9)**(1/2.4)-.055)
 def u8(c): return (np.clip(c,0,1)*255+.5).astype(np.uint8)
