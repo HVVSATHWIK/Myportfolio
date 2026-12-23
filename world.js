@@ -335,8 +335,7 @@ export async function createWorld(canvas, { moving, onReady }) {
   hologram.add(dust);
 
   const life = createLife({ head, night, sky: SKY });
-  island.add(...life.ground);
-  scene.add(life.air);
+  island.add(...life.ground, life.air);
 
   // ---- camera, driven by where the page is scrolled to
   const names = Object.keys(SCENES);
@@ -587,6 +586,7 @@ export async function createWorld(canvas, { moving, onReady }) {
     addLabel(node, position) { labels.push({ node, at: new Vector3(...position) }); dirty = true; wake(); },
     // For taking pictures of the page: jump to a place without waiting.
     snapshot(position, seconds = 3, size = 0) { if (size) { renderer.setPixelRatio(size); renderer.setSize(width, height, false); pixels.value = canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)); mirrored = true; mirrorImage.setSize(canvas.width / 2, canvas.height / 2); seaUniforms.uScreen.value.set(canvas.width, canvas.height); } flight = null; wanted = at = position; show = 1; mirroredView = ''; time.value = seconds; awake = false; looking.set(0, 0); draw(); },
+    get birds() { return life.birds; },
     get stats() { return { size: SIZES[level], mirrored, frugal, settled, turn, at, running, flying: flight !== null, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
   };
 }

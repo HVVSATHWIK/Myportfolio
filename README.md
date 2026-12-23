@@ -9,7 +9,7 @@ Plain HTML, CSS and JavaScript with no build step.
 | `index.html` | All the words, projects and links |
 | `scenes.js` | Where the camera stands for each section, and the time of day |
 | `world.js` | The island, sea, sky and hologram |
-| `life.js` | The people and the gulls |
+| `life.js` | The people, and the gulls that pick their own routes and landing spots |
 | `main.js` | Ties the scroll position to the camera |
 | `island/` | The Python scripts that model the island and work out its light |
 
