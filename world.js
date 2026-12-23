@@ -345,6 +345,10 @@ export async function createWorld(canvas, { moving, onReady }) {
     else camera.setViewOffset(width, height, -width * side * 0.5, 0, width, height);
     night.value = lerp(a.night, b.night, t);
 
+    const shown = show * show * (3 - 2 * show) * lerp(a.photo ?? 1, b.photo ?? 1, t);
+    holoUniforms.uShow.value = shown;
+    hologram.visible = shown > 0.01;
+
     // The island turns about its middle from afar, and about the subject up close.
     pivot.copy(target).multiplyScalar(lerp(a.spin ? 0 : 1, b.spin ? 0 : 1, t));
     pivot.y = 0;
@@ -378,6 +382,7 @@ export async function createWorld(canvas, { moving, onReady }) {
     camera.updateMatrixWorld();
     seaUniforms.uHasMirror.value = mirrored ? 1 : 0;
     if (mirrored) {
+      const photoOn = hologram.visible;
       sky.visible = sea.visible = glows.visible = hologram.visible = false;
       mirror.value = -1;
       renderer.setRenderTarget(mirrorImage);
@@ -386,7 +391,8 @@ export async function createWorld(canvas, { moving, onReady }) {
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
       mirror.value = 1;
-      sky.visible = sea.visible = glows.visible = hologram.visible = true;
+      sky.visible = sea.visible = glows.visible = true;
+      hologram.visible = photoOn;
     }
     renderer.render(scene, camera);
     placeLabels();
@@ -437,7 +443,6 @@ export async function createWorld(canvas, { moving, onReady }) {
     if (Math.abs(at - wanted) < 0.0004) at = wanted;
     looking.lerp(look, 1 - Math.exp(-gap * 3));
     show = still ? 1 : Math.min(show + gap * 0.55, 1);
-    holoUniforms.uShow.value = show * show * (3 - 2 * show);
     if (!held) {
       const whole = Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
       const near = shots[Math.round(at)];
@@ -501,7 +506,7 @@ export async function createWorld(canvas, { moving, onReady }) {
     turnBy(amount) { if (still) turn += amount; else speed += amount * 2.1; dirty = true; },
     addLabel(node, position) { labels.push({ node, at: new Vector3(...position) }); dirty = true; },
     // For taking pictures of the page: jump to a place without waiting.
-    snapshot(position, seconds = 3, size = 0) { if (size) { renderer.setPixelRatio(size); renderer.setSize(width, height, false); pixels.value = canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)); mirrored = true; mirrorImage.setSize(canvas.width / 2, canvas.height / 2); seaUniforms.uScreen.value.set(canvas.width, canvas.height); } wanted = at = position; show = 1; holoUniforms.uShow.value = 1; time.value = seconds; awake = false; looking.set(0, 0); draw(); },
+    snapshot(position, seconds = 3, size = 0) { if (size) { renderer.setPixelRatio(size); renderer.setSize(width, height, false); pixels.value = canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)); mirrored = true; mirrorImage.setSize(canvas.width / 2, canvas.height / 2); seaUniforms.uScreen.value.set(canvas.width, canvas.height); } wanted = at = position; show = 1; time.value = seconds; awake = false; looking.set(0, 0); draw(); },
     get stats() { return { size: SIZES[level], mirrored, frugal, settled, turn, at }; },
   };
 }
