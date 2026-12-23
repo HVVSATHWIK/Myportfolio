@@ -1,0 +1,16 @@
+{
+  "name": "veer-portfolio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Veer (H VV Sathwik) - AI & Computer Science student portfolio",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check main.js && node --check neural-core-math.js && node --check neural-core-scene.js",
+    "lint": "node --check server.js && node --check main.js && node --check neural-core-math.js && node --check neural-core-scene.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

@@ -5,165 +5,7 @@ const state = {
     rafId: 0
 };
 
-function initThreeBackground() {
-    if (prefersReducedMotion) return;
-    if (typeof THREE === 'undefined') return;
-
-    const canvas = document.getElementById('three-canvas');
-    if (!canvas) return;
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-    const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-    // Neural network nodes
-    const nodeCount = 80;
-    const nodeBoundary = 12;
-    const nodesGeometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(nodeCount * 3);
-    const velocities = new Float32Array(nodeCount * 3);
-
-    for (let i = 0; i < nodeCount * 3; i += 3) {
-        positions[i] = (Math.random() - 0.5) * 24;
-        positions[i + 1] = (Math.random() - 0.5) * 24;
-        positions[i + 2] = (Math.random() - 0.5) * 16;
-        velocities[i] = (Math.random() - 0.5) * 0.004;
-        velocities[i + 1] = (Math.random() - 0.5) * 0.004;
-        velocities[i + 2] = (Math.random() - 0.5) * 0.002;
-    }
-
-    nodesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const nodesMaterial = new THREE.PointsMaterial({
-        color: 0x00e0d0,
-        size: 0.06,
-        transparent: true,
-        opacity: 0.7,
-        blending: THREE.AdditiveBlending
-    });
-    const nodes = new THREE.Points(nodesGeometry, nodesMaterial);
-    scene.add(nodes);
-
-    // Lines connecting nearby nodes (neural network edges)
-    const maxConnections = nodeCount * 6;
-    const linePositions = new Float32Array(maxConnections * 6);
-    const lineGeometry = new THREE.BufferGeometry();
-    lineGeometry.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
-    const lineMaterial = new THREE.LineBasicMaterial({
-        color: 0x00e0d0,
-        transparent: true,
-        opacity: 0.08,
-        blending: THREE.AdditiveBlending
-    });
-    const lines = new THREE.LineSegments(lineGeometry, lineMaterial);
-    scene.add(lines);
-
-    // Floating geometric shapes (subtle, professional)
-    const shapes = [];
-    const shapeMaterial = new THREE.MeshBasicMaterial({
-        color: 0x2a3439,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.1
-    });
-
-    const icosahedron = new THREE.Mesh(new THREE.IcosahedronGeometry(2, 1), shapeMaterial);
-    icosahedron.position.set(-5, 3, -8);
-    scene.add(icosahedron);
-    shapes.push(icosahedron);
-
-    const dodecahedron = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 0), shapeMaterial.clone());
-    dodecahedron.material.color.setHex(0x00e0d0);
-    dodecahedron.material.opacity = 0.05;
-    dodecahedron.position.set(5, -2, -7);
-    scene.add(dodecahedron);
-    shapes.push(dodecahedron);
-
-    const torusKnot = new THREE.Mesh(new THREE.TorusKnotGeometry(1.2, 0.3, 64, 8), shapeMaterial.clone());
-    torusKnot.material.opacity = 0.06;
-    torusKnot.material.color.setHex(0x5a6a7a);
-    torusKnot.position.set(0, -4, -10);
-    scene.add(torusKnot);
-    shapes.push(torusKnot);
-
-    camera.position.z = 8;
-
-    let mouseX = 0;
-    let mouseY = 0;
-    window.addEventListener('mousemove', (e) => {
-        mouseX = (e.clientX / window.innerWidth - 0.5) * 0.5;
-        mouseY = (e.clientY / window.innerHeight - 0.5) * 0.5;
-    }, { passive: true });
-
-    window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    const connectionDistance = 4.5;
-
-    function animate() {
-        requestAnimationFrame(animate);
-
-        // Animate nodes
-        const posArray = nodes.geometry.attributes.position.array;
-        for (let i = 0; i < nodeCount * 3; i += 3) {
-            posArray[i] += velocities[i];
-            posArray[i + 1] += velocities[i + 1];
-            posArray[i + 2] += velocities[i + 2];
-
-            if (Math.abs(posArray[i]) > nodeBoundary) velocities[i] *= -1;
-            if (Math.abs(posArray[i + 1]) > nodeBoundary) velocities[i + 1] *= -1;
-            if (Math.abs(posArray[i + 2]) > nodeBoundary) velocities[i + 2] *= -1;
-        }
-        nodes.geometry.attributes.position.needsUpdate = true;
-        nodes.rotation.y += 0.0002;
-
-        // Update connection lines between nearby nodes
-        let lineIndex = 0;
-        const lp = lines.geometry.attributes.position.array;
-        for (let i = 0; i < nodeCount; i++) {
-            for (let j = i + 1; j < nodeCount; j++) {
-                if (lineIndex >= maxConnections * 6) break;
-                const dx = posArray[i * 3] - posArray[j * 3];
-                const dy = posArray[i * 3 + 1] - posArray[j * 3 + 1];
-                const dz = posArray[i * 3 + 2] - posArray[j * 3 + 2];
-                const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                if (dist < connectionDistance) {
-                    lp[lineIndex++] = posArray[i * 3];
-                    lp[lineIndex++] = posArray[i * 3 + 1];
-                    lp[lineIndex++] = posArray[i * 3 + 2];
-                    lp[lineIndex++] = posArray[j * 3];
-                    lp[lineIndex++] = posArray[j * 3 + 1];
-                    lp[lineIndex++] = posArray[j * 3 + 2];
-                }
-            }
-        }
-        // Zero out unused line positions
-        for (let i = lineIndex; i < maxConnections * 6; i++) {
-            lp[i] = 0;
-        }
-        lines.geometry.attributes.position.needsUpdate = true;
-        lines.geometry.setDrawRange(0, lineIndex / 3);
-
-        // Animate shapes
-        shapes.forEach((shape, i) => {
-            shape.rotation.x += 0.001 * (i + 1) * 0.5;
-            shape.rotation.y += 0.0008 * (i + 1) * 0.5;
-        });
-
-        // Mouse follow camera
-        camera.position.x += (mouseX * 2 - camera.position.x) * 0.015;
-        camera.position.y += (-mouseY * 2 - camera.position.y) * 0.015;
-        camera.lookAt(scene.position);
-
-        renderer.render(scene, camera);
-    }
-
-    animate();
-}
+// 3D Neural Core background is initialized by neural-core-scene.js
 
 function initPointerGlow() {
     if (prefersReducedMotion) return;
@@ -211,7 +53,7 @@ function initTiltEffect() {
 
 function initTypewriter() {
     const el = document.querySelector('.hero-subtitle');
-    if (!el) return;
+    if (!el || prefersReducedMotion) return;
     
     const text = el.textContent;
     el.textContent = '';
@@ -222,14 +64,11 @@ function initTypewriter() {
         if (i < text.length) {
             el.textContent += text.charAt(i);
             i++;
-            setTimeout(type, Math.random() * 50 + 30);
-        } else {
-            // Blink cursor forever or remove it
-            // el.classList.remove('typed-cursor');
+            setTimeout(type, Math.random() * 40 + 25);
         }
     };
     
-    setTimeout(type, 1000);
+    setTimeout(type, 350);
 }
 
 function initNavToggle() {
@@ -284,7 +123,32 @@ function initActiveNav() {
     const sections = Array.from(document.querySelectorAll('section[id]'));
     const links = Array.from(document.querySelectorAll('.nav-links a'));
     const nav = document.querySelector('.glass-nav');
+    const scrollIndicator = document.querySelector('.scroll-indicator');
     
+    if (scrollIndicator) {
+        scrollIndicator.setAttribute('role', 'button');
+        scrollIndicator.setAttribute('tabindex', '0');
+        scrollIndicator.setAttribute('aria-label', 'Scroll to About section');
+
+        const scrollToAbout = () => {
+            const about = document.querySelector('#about');
+            if (!about) return;
+            const targetY = about.getBoundingClientRect().top + window.scrollY - 80;
+            window.scrollTo({
+                top: Math.max(0, targetY),
+                behavior: prefersReducedMotion ? 'auto' : 'smooth'
+            });
+        };
+
+        scrollIndicator.addEventListener('click', scrollToAbout);
+        scrollIndicator.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                scrollToAbout();
+            }
+        });
+    }
+
     if (!sections.length || !links.length) return;
 
     const linkById = new Map(links.map(link => [link.getAttribute('href')?.slice(1), link]));
@@ -297,6 +161,11 @@ function initActiveNav() {
         // Nav background
         if (y > 50) nav.classList.add('scrolled');
         else nav.classList.remove('scrolled');
+
+        // Hide scroll indicator once visitor scrolls past the hero top
+        if (scrollIndicator) {
+            scrollIndicator.classList.toggle('is-hidden', y > 40);
+        }
 
         // Active link
         let currentId = sections[0].id;
@@ -369,7 +238,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initPointerGlow();
     initNavToggle();
     initTiltEffect();
-    initThreeBackground();
 
     const startExperience = () => {
         initReveals();
