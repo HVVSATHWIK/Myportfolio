@@ -4,139 +4,165 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veer Hari, AI projects</title>
-  <meta name="description" content="Veer Hari is an AI undergraduate who learns AI by building it: fighting robots that learn, agents that argue over a diagnosis, and private PDF tools.">
+  <meta name="description" content="Veer Hari is a final-year AI undergraduate who learns AI by building it: robots that learn to fight, agents that argue over a diagnosis, and private PDF tools.">
+  <meta name="theme-color" content="#0b1626">
   <meta property="og:title" content="Veer Hari, AI projects">
-  <meta property="og:description" content="Explore a small 3D island where every place is something I built. A robot will show you around.">
+  <meta property="og:description" content="Scroll across a 3D island where every place is something I built.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://veerhari.vercel.app/">
   <meta property="og:image" content="https://veerhari.vercel.app/assets/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://veerhari.vercel.app/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="portfolio.css?v=6">
+  <link rel="stylesheet" href="portfolio.css?v=10">
   <script type="importmap">{ "imports": { "three": "./vendor/three.js" } }</script>
-  <script type="module" src="main.js?v=6"></script>
+  <link rel="modulepreload" href="vendor/three.js">
+  <script type="module" src="main.js?v=10"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <div class="hero">
-    <canvas id="world" aria-hidden="true"></canvas>
-    <header class="wrap top">
-      <a class="brand" href="/">Veer Hari</a>
-      <nav aria-label="Main">
-        <ul>
-          <li><a href="#projects">Projects</a></li>
-          <li><a href="#about">About</a></li>
-          <li><a href="#contact">Contact</a></li>
-          <li><a href="https://github.com/HVVSATHWIK">GitHub</a></li>
-        </ul>
-      </nav>
-    </header>
-
-    <div class="wrap panel" id="main">
-      <div id="intro">
-        <img src="assets/veer.jpg" width="376" height="389" alt="Veer, smiling, in an olive jacket and white T-shirt">
-        <h1 tabindex="-1">I’m Veer.<br>I learn AI by building it.</h1>
-        <p>I’m a final-year AI undergraduate at Amrita Vishwa Vidyapeetham. Every place on this island is a project I built, alone or with a team, because I got curious.</p>
-        <p class="hint">Pick a place and the robot will walk you there.</p>
-      </div>
-      <div id="card" hidden></div>
-    </div>
-
-    <div id="places" role="group" aria-label="Places on the island"></div>
-    <div id="switches">
-      <button type="button" id="motion">Pause animations</button>
-      <button type="button" id="light">Turn off the sun</button>
-    </div>
+  <div class="backdrop" aria-hidden="true">
+    <canvas id="world"></canvas>
+    <div class="scrim"></div>
   </div>
 
-  <main>
-    <section class="wrap" id="projects"><div class="section">
-      <h2>Projects</h2>
+  <header class="top">
+    <a class="brand" href="#top">Veer Hari</a>
+    <nav aria-label="Main">
+      <a href="#dojo">Projects</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+      <a class="wide" href="https://github.com/HVVSATHWIK">GitHub</a>
+      <button type="button" id="motion" hidden>
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path class="pause" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/><path class="play" d="M3.5 1.5 14 8 3.5 14.5z"/></svg>
+        <span>Pause motion</span>
+      </button>
+    </nav>
+  </header>
 
-      <article class="project">
-        <img src="assets/robo-dojo.webp" width="1280" height="800" loading="lazy" alt="Two boxy robots, one red and one blue, trading blows in a 3D ring">
-        <div>
-          <h3>Robo-Dojo</h3>
-          <p class="stack">TypeScript, React, Three.js</p>
-          <p class="body">Train a robot to fight, then fight it yourself. It starts out flailing, and learns round by round which move pays off.</p>
-          <p class="body">The deep Q-network, its backpropagation, the replay buffer and the target network are written from scratch. Team project for a reinforcement learning course.</p>
+  <nav class="rail" aria-label="Places on the island">
+    <a href="#about">About</a>
+    <a href="#dojo">Robo-Dojo</a>
+    <a href="#farm">AgriResolve AI</a>
+    <a href="#dome">LitasDark</a>
+    <a href="#city">SmartCity</a>
+    <a href="#mast">NetMonit</a>
+  </nav>
+
+  <main id="main">
+    <section class="scene hero" id="top">
+      <div class="hold">
+        <div class="copy">
+          <h1>I learn AI by building it.</h1>
+          <p>I’m Veer Hari, a final-year AI undergraduate at Amrita Vishwa Vidyapeetham. Every place on this island is a project I built, alone or with a team, because I got curious.</p>
+          <p class="hint"><a href="#about">Scroll to explore</a><span class="drag">or drag to turn the island</span></p>
+        </div>
+      </div>
+      <div id="labels" aria-hidden="true"></div>
+    </section>
+
+    <section class="scene" id="about">
+      <div class="hold">
+        <div class="copy">
+          <h2>I start with something I don’t understand.</h2>
+          <p>Then I build it until I do. That is how I wrote a neural network by hand, set AI agents to argue with each other, and taught a browser to repaint PDFs.</p>
+          <p>Last summer I was an AI intern at Stefanini India. I also enter Kaggle competitions in fields that are new to me. Recent ones cover AI agent security, quantum circuits and American football.</p>
+          <p class="links"><a href="https://github.com/HVVSATHWIK">GitHub</a><a href="https://www.linkedin.com/in/veerhari/">LinkedIn</a><a href="mailto:veerhari56@gmail.com">Email</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="dojo">
+      <div class="hold">
+        <div class="copy">
+          <h2>Robo-Dojo</h2>
+          <p class="stack">TypeScript, React, Three.js. Team project</p>
+          <p>Train a robot to fight, then fight it yourself. It starts out flailing, learns which moves pay off, and earns belts by beating stronger robots. Send yours to a friend and they can take it on.</p>
+          <p>I wrote the learning code from scratch: the neural network, its training and its memory of past fights.</p>
+          <a class="shot" href="https://rl-playground-gamma.vercel.app/" tabindex="-1" aria-hidden="true"><img src="assets/robo-dojo.webp" width="1280" height="800" loading="lazy" alt=""></a>
           <p class="links"><a href="https://rl-playground-gamma.vercel.app/">Play it</a><a href="https://github.com/HVVSATHWIK/RL-Playground">View the code</a></p>
         </div>
-      </article>
+      </div>
+    </section>
 
-      <article class="project">
-        <img src="assets/agriresolve.webp" width="1040" height="650" loading="lazy" alt="AgriResolve AI home page with the heading Understand your crop">
-        <div>
-          <h3>AgriResolve AI</h3>
-          <p class="stack">TypeScript, React, Express, Gemini</p>
-          <p class="body">Assesses crop health from a leaf photo. One agent argues the plant is diseased, another argues it isn’t, and a third weighs both before giving advice. The aim is to avoid calling a healthy leaf sick. It works in ten languages, including Hindi and Telugu. Team project.</p>
+    <section class="scene" id="farm">
+      <div class="hold">
+        <div class="copy">
+          <h2>AgriResolve AI</h2>
+          <p class="stack">TypeScript, React, Express, Gemini. Team project</p>
+          <p>Photograph a leaf and find out if the crop is sick. One AI agent argues that it is, another argues that it isn’t, and a third weighs both before giving advice, so a healthy leaf is less likely to be called sick. It works in ten languages, including Hindi and Telugu.</p>
+          <a class="shot" href="https://agri-resolve-ai.vercel.app/" tabindex="-1" aria-hidden="true"><img src="assets/agriresolve.webp" width="1040" height="650" loading="lazy" alt=""></a>
           <p class="links"><a href="https://agri-resolve-ai.vercel.app/">Open the app</a><a href="https://github.com/HVVSATHWIK/AgriResolve-AI">View the code</a></p>
         </div>
-      </article>
+      </div>
+    </section>
 
-      <article class="project">
-        <img src="assets/litasdark.webp" width="1280" height="800" loading="lazy" alt="LitasDark home page listing its PDF tools">
-        <div>
-          <h3>LitasDark</h3>
-          <p class="stack">TypeScript, React, pdf-lib, PDF.js, Web Workers</p>
-          <p class="body">Eight PDF tools that run entirely in the browser, so documents are never uploaded. It started as a dark mode converter for night reading and now also merges, splits, rotates, compresses and strips metadata.</p>
+    <section class="scene" id="dome">
+      <div class="hold">
+        <div class="copy">
+          <h2>LitasDark</h2>
+          <p class="stack">TypeScript, React, pdf-lib, PDF.js, Rust</p>
+          <p>It turns bright PDFs dark for reading at night, and the text stays selectable. Seven more tools merge, split, rotate, compress and tidy up PDFs. Everything runs in your browser, so your files are never uploaded.</p>
+          <a class="shot" href="https://litasdark.vercel.app/" tabindex="-1" aria-hidden="true"><img src="assets/litasdark.webp" width="1280" height="800" loading="lazy" alt=""></a>
           <p class="links"><a href="https://litasdark.vercel.app/">Use it</a><a href="https://github.com/HVVSATHWIK/DarkPDFConverter">View the code</a></p>
         </div>
-      </article>
-    </div></section>
+      </div>
+    </section>
 
-    <section class="wrap"><div class="section">
-      <h2>More work</h2>
-      <ul class="list">
-        <li>
-          <h3>ClinTrialEnv</h3>
-          <p>A benchmark that scores AI agents on auditing clinical trial records, with three difficulty levels and partial credit. Python, Pydantic, Docker.</p>
-          <p class="links"><a href="https://github.com/HVVSATHWIK/ClinTrial">Code</a></p>
-        </li>
-        <li>
-          <h3>NetMonit</h3>
-          <p>A monitoring dashboard for factory networks, with a 3D topology and root cause reports, running on simulated telemetry. TypeScript, React, Three.js. Team project.</p>
-          <p class="links"><a href="https://netmonit-aa2cd.web.app/">Demo</a><a href="https://github.com/HVVSATHWIK/Network-Health-Monitor">Code</a></p>
-        </li>
-        <li>
-          <h3>Global CareNest</h3>
-          <p>A prototype for doctor visits with deaf patients: it turns the doctor’s text into sign language tokens and plays them on a 3D avatar. TypeScript, React, Firebase.</p>
-          <p class="links"><a href="https://global-care-nest-cki4.vercel.app/">Demo</a><a href="https://github.com/HVVSATHWIK/GlobalCareNest">Code</a></p>
-        </li>
-        <li>
-          <h3>Aurixa</h3>
-          <p>An interactive news briefing with follow-up questions, story timelines and Hindi and Telugu summaries. Entered in the ET AI Hackathon 2026. React, FastAPI, Gemini.</p>
-          <p class="links"><a href="https://github.com/HVVSATHWIK/Aurixa">Code</a></p>
-        </li>
-        <li>
-          <h3>SmartCity</h3>
-          <p>A 3D city in the browser with traffic, traffic lights and air quality, which can import real street maps from OpenStreetMap. TypeScript, Three.js. Team project.</p>
-          <p class="links"><a href="https://github.com/HVVSATHWIK/SmartCity">Code</a></p>
-        </li>
-      </ul>
-    </div></section>
+    <section class="scene" id="city">
+      <div class="hold">
+        <div class="copy">
+          <h2>SmartCity</h2>
+          <p class="stack">TypeScript, React, Three.js. Team project</p>
+          <p>A 3D city in the browser with moving traffic, traffic lights and air quality. It can load the streets of a real place from OpenStreetMap.</p>
+          <p class="links"><a href="https://github.com/HVVSATHWIK/SmartCity">View the code</a></p>
+        </div>
+      </div>
+    </section>
 
-    <section class="band" id="about">
-      <div class="wrap">
+    <section class="scene" id="mast">
+      <div class="hold">
+        <div class="copy">
+          <h2>NetMonit</h2>
+          <p class="stack">TypeScript, React, Three.js. Team project</p>
+          <p>Watches over a factory’s network, spots faults and traces them back to the machine that caused them. It runs on simulated data.</p>
+          <p class="links"><a href="https://netmonit-aa2cd.web.app/">Open the demo</a><a href="https://github.com/HVVSATHWIK/Network-Health-Monitor">View the code</a></p>
+        </div>
+      </div>
+    </section>
+
+    <div class="solid">
+      <section class="wrap" id="more">
+        <h2>More work</h2>
+        <ul class="list">
+          <li>
+            <h3>ClinTrialEnv</h3>
+            <p>A benchmark that scores AI agents on auditing clinical trial records, with three difficulty levels and partial credit. Python, Pydantic, Docker.</p>
+            <p class="links"><a href="https://github.com/HVVSATHWIK/ClinTrial">Code</a></p>
+          </li>
+          <li>
+            <h3>Global CareNest</h3>
+            <p>A prototype for doctor visits with deaf patients. It turns the doctor’s text into sign language tokens and plays them on a 3D avatar. TypeScript, React, Firebase.</p>
+            <p class="links"><a href="https://global-care-nest-cki4.vercel.app/">Demo</a><a href="https://github.com/HVVSATHWIK/GlobalCareNest">Code</a></p>
+          </li>
+          <li>
+            <h3>Aurixa</h3>
+            <p>An interactive news briefing with follow-up questions, story timelines and Hindi and Telugu summaries. Entered in the ET AI Hackathon 2026. React, FastAPI, Gemini.</p>
+            <p class="links"><a href="https://github.com/HVVSATHWIK/Aurixa">Code</a></p>
+          </li>
+        </ul>
+      </section>
+      <section class="wrap pair">
         <div>
-          <h2>About</h2>
-          <div class="entries">
-            <div>
-              <h3>B.Tech, Computer Science (AI)</h3>
-              <p class="when">2023 to 2027</p>
-              <p>Amrita Vishwa Vidyapeetham, Amaravati</p>
-            </div>
-            <div>
-              <h3>AI intern, Stefanini India</h3>
-              <p class="when">May to June 2026, Hyderabad</p>
-            </div>
-            <div>
-              <h3>Kaggle</h3>
-              <p>I enter competitions to explore new fields. Recent ones cover AI agent security, quantum circuits and American football.</p>
-            </div>
-          </div>
+          <h2>Experience and education</h2>
+          <dl class="entries">
+            <div><dt>AI intern, Stefanini India</dt><dd>May to June 2026, Hyderabad</dd></div>
+            <div><dt>B.Tech, Computer Science (AI)</dt><dd>Amrita Vishwa Vidyapeetham, Amaravati, 2023 to 2027</dd></div>
+          </dl>
+          <h2 class="again">On the side</h2>
+          <p>I’m a part-time research consultant on WorldQuant BRAIN, and I built a <a href="https://github.com/HVVSATHWIK/cpp20-rl-inference-engine">market simulator in C++20</a>.</p>
         </div>
         <div>
           <h2>Certifications</h2>
@@ -147,22 +173,19 @@
             <li>Oracle APEX Cloud Developer Professional</li>
             <li>Salesforce Agentforce Specialist</li>
           </ul>
-          <div class="side">
-            <h3>On the side</h3>
-            <p>I’m a part-time research consultant on WorldQuant BRAIN, and I built a <a href="https://github.com/HVVSATHWIK/cpp20-rl-inference-engine">market simulator in C++20</a>.</p>
-          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="scene last" id="contact">
+      <div class="hold">
+        <div class="copy">
+          <h2>I’m free to work full-time from January 2027.</h2>
+          <p class="mail"><a href="mailto:veerhari56@gmail.com">veerhari56@gmail.com</a></p>
+          <p class="links"><a href="https://www.linkedin.com/in/veerhari/">LinkedIn</a><a href="https://github.com/HVVSATHWIK">GitHub</a></p>
         </div>
       </div>
     </section>
   </main>
-
-  <footer class="wrap contact" id="contact">
-    <h2>I’m free to work <span class="nb">full-time</span> from January 2027.</h2>
-    <ul>
-      <li><a href="mailto:veerhari56@gmail.com">veerhari56@gmail.com</a></li>
-      <li><a href="https://www.linkedin.com/in/veerhari/">LinkedIn</a></li>
-      <li><a href="https://github.com/HVVSATHWIK">GitHub</a></li>
-    </ul>
-  </footer>
 </body>
 </html>
