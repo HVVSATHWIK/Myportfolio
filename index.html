@@ -13,9 +13,9 @@
   <link rel="canonical" href="https://veerhari.vercel.app/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="portfolio.css?v=4">
+  <link rel="stylesheet" href="portfolio.css?v=5">
   <script type="importmap">{ "imports": { "three": "./vendor/three.js" } }</script>
-  <script type="module" src="main.js?v=4"></script>
+  <script type="module" src="main.js?v=5"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -45,7 +45,10 @@
     </div>
 
     <div id="places" role="group" aria-label="Places on the island"></div>
-    <button type="button" id="light">Turn off the sun</button>
+    <div id="switches">
+      <button type="button" id="motion">Pause animations</button>
+      <button type="button" id="light">Turn off the sun</button>
+    </div>
   </div>
 
   <main>

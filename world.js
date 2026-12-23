@@ -10,7 +10,8 @@ const REACH = 6.15;
 const FACING = 0.6; // The side of the island the camera looks from.
 const { damp, lerp, clamp, degToRad } = MathUtils;
 
-export function createWorld(canvas, stopList, { still, onPick }) {
+export function createWorld(canvas, stopList, { moving, onPick }) {
+  let still = !moving;
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -304,6 +305,10 @@ export function createWorld(canvas, stopList, { still, onPick }) {
       if (next) route.push(standAt(next));
       current = next;
       spinGoal = 0;
+      refresh();
+    },
+    setMotion(on) {
+      still = !on;
       refresh();
     },
     setNight(on) {

@@ -103,7 +103,7 @@ h1:focus, h2:focus { outline: none; }
 .panel .stack { margin-top: 0.6rem; color: inherit; font-size: 1rem; }
 .panel .hint { font-weight: 700; }
 .controls { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.controls button, #light, #places button {
+.controls button, #switches button, #places button {
   min-height: 2.75rem;
   padding: 0.4rem 1rem;
   border: 0;
@@ -112,8 +112,8 @@ h1:focus, h2:focus { outline: none; }
   font-size: 1rem;
   font-weight: 650;
 }
-.controls button:hover, #light:hover, #places button:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-#light { position: absolute; right: var(--gutter); bottom: 1.5rem; }
+.controls button:hover, #switches button:hover, #places button:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+#switches { position: absolute; right: var(--gutter); bottom: 1.5rem; display: flex; gap: 0.6rem; }
 
 /* Signs above each place. */
 #places button { position: absolute; left: 0; top: 0; min-height: 0; padding: 0.35rem 0.75rem; box-shadow: 0 0.2rem 0.6rem rgb(28 43 51 / 0.22); white-space: nowrap; }
@@ -123,7 +123,7 @@ h1:focus, h2:focus { outline: none; }
 
 .flat #places { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0 var(--gutter) 2rem; visibility: visible; }
 .flat #places button { position: static; visibility: visible; }
-.flat #light, .flat #places button::after { display: none; }
+.flat #switches, .flat #places button::after { display: none; }
 
 @media (max-width: 59.99rem) {
   .hero { display: flex; flex-direction: column; height: auto; }
@@ -138,7 +138,8 @@ h1:focus, h2:focus { outline: none; }
   #places button { position: static; min-height: 2.75rem; transform: none !important; box-shadow: none; }
   #places button::after { display: none; }
   .visiting #places { display: none; }
-  #light { position: static; order: 5; align-self: flex-start; margin: 0 var(--gutter) 2rem; background: transparent; color: inherit; padding-inline: 0; text-decoration: underline; text-underline-offset: 0.2em; }
+  #switches { position: static; order: 5; flex-wrap: wrap; column-gap: 1.5rem; margin: 0 var(--gutter) 2rem; }
+  #switches button { background: transparent; color: inherit; padding-inline: 0; text-decoration: underline; text-underline-offset: 0.2em; }
 }
 
 .section { padding-block: clamp(3rem, 7vw, 6rem); border-top: 1px solid var(--rule); }

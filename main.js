@@ -1,13 +1,18 @@
 import { STOPS } from './stops.js';
 
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hero = document.querySelector('.hero');
 const card = document.querySelector('#card');
 const places = document.querySelector('#places');
 const light = document.querySelector('#light');
+const motion = document.querySelector('#motion');
 let world = null;
 let current = null;
 let night = false;
+// Start still for people whose device asks for less motion. The button overrides it.
+let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+try {
+  moving = JSON.parse(localStorage.getItem('moving')) ?? moving;
+} catch { /* Storage is blocked, so use the device setting. */ }
 
 const make = (tag, props, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -20,6 +25,12 @@ function setNight(on) {
   hero.classList.toggle('night', on);
   light.textContent = on ? 'Turn on the sun' : 'Turn off the sun';
   world?.setNight(on);
+}
+
+function setMotion(on) {
+  moving = on;
+  motion.textContent = on ? 'Pause animations' : 'Play animations';
+  world?.setMotion(on);
 }
 
 function go(id) {
@@ -58,12 +69,19 @@ for (const { id, name } of STOPS) {
   button.setAttribute('aria-pressed', 'false');
   places.append(button);
 }
+motion.addEventListener('click', () => {
+  setMotion(!moving);
+  try {
+    localStorage.setItem('moving', moving);
+  } catch { /* Not remembered, but still applied. */ }
+});
+setMotion(moving);
 light.addEventListener('click', () => setNight(!night));
 hero.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) go(null); });
 
 try {
   const { createWorld } = await import('./world.js');
-  world = createWorld(document.querySelector('#world'), STOPS, { still, onPick: go });
+  world = createWorld(document.querySelector('#world'), STOPS, { moving, onPick: go });
   for (const button of places.children) world.attachLabel(button.dataset.stop, button);
   if (night) world.setNight(true);
   if (current) world.goTo(current);
