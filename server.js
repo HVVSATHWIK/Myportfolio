@@ -14,7 +14,6 @@ const BLOCKED_FILES = new Set([
   '/package.json',
   '/package-lock.json',
   '/metadata.json',
-  '/neural-core-math.test.js',
   '/LICENSE',
   '/README.md',
 ]);
