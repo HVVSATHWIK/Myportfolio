@@ -267,10 +267,7 @@ export async function createWorld(canvas, { moving, onReady }) {
         c *= 0.88 + 0.20 * line;
         float sweep = fract(uTime * 0.13) * 1.5 - 0.2;
         c += vec3(0.25, 0.7, 0.9) * smoothstep(0.035, 0.0, abs(vUv.y - sweep)) * 0.45;
-        float front = uShow * 1.15;
-        float shown = smoothstep(front, front - 0.05, vUv.y);
-        c += vec3(0.5, 0.95, 1.0) * smoothstep(0.05, 0.0, abs(vUv.y - front + 0.03)) * step(uShow, 0.995);
-        float a = t.a * shown * smoothstep(0.0, 0.24, vUv.y) * (0.97 + 0.03 * sin(uTime * 21.0));
+        float a = t.a * uShow * smoothstep(0.0, 0.24, vUv.y) * (0.97 + 0.03 * sin(uTime * 21.0));
         gl_FragColor = vec4(c * a * mix(0.85, 1.0, uNight), a * mix(0.72, 0.86, uNight));
       }`,
   }));
@@ -435,7 +432,8 @@ export async function createWorld(canvas, { moving, onReady }) {
   function frame(now) {
     requestAnimationFrame(frame);
     if (now - last < 12) return; // Fast screens do not need more than about 75 pictures a second.
-    const gap = Math.min((now - last) / 1000, 0.1); last = now;
+    const since = (now - last) / 1000; last = now;
+    const gap = Math.min(since, 0.1);
     if (!awake) { slow = 0; return; }
     const follow = still ? 1 : 1 - Math.exp(-gap * 5.5);
     const before = at;
@@ -460,7 +458,8 @@ export async function createWorld(canvas, { moving, onReady }) {
     draw();
     dirty = false;
     // Step the picture size down if frames still come late.
-    slow = gap > 0.0235 ? slow + (gap > 0.045 ? 2.5 : 1) : Math.max(slow - 0.4, 0);
+    if (since > 0.3) slow = 0; // The window was covered or in the background, which says nothing about speed.
+    else slow = gap > 0.0235 ? slow + (gap > 0.045 ? 2.5 : 1) : Math.max(slow - 0.4, 0);
     if (slow > 24) {
       slow = 0;
       if (mirrored && level >= 3) mirrored = false; else if (level < SIZES.length - 1) { level += 1; resize(); } else { mirrored = false; frugal = true; }
