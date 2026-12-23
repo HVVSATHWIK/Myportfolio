@@ -103,6 +103,8 @@ function addGull(shape, who) {
   flat([[-0.05, 0, -0.27, -0.16], [0, 0.004, -0.29, -0.13], [0.05, 0, -0.27, -0.16]], [white, white, white], 0);
 }
 const GULLS = 7;
+const FLYING = 0.46; // size in the air, a little large so they can be seen from afar
+const STANDING = 0.27; // size next to people
 // Places a gull can stand: x, height, z. Pier posts, lamps, roofs, a plaza block and the beach.
 const PERCHES = [
   [1.34, 0.45, 11.4], [1.17, 0.45, 10.1], [1.625, 0.45, 9.45], [1.88, 0.82, 11.42], [0.5, 1.477, 6.9], [2.4, 1.5, 1.75], [-2.3, 1.426, 1.35], [-3.2, 1.47, 2.75],
@@ -115,8 +117,8 @@ const clear = (x, z) => 2.7 + 6.4 * Math.exp(-(x * x + (z + 5) * (z + 5)) / 20);
 
 class Gull {
   constructor(taken, i) {
-    Object.assign(this, { taken, at: [0, 0, 0], heading: between(0, 6.3), lean: 0, pitch: 0, fold: 0, flap: between(0, 6), power: 0.5, size: 0.62, way: Math.random() < 0.5 ? 1 : -1, sweep: between(0, 6.3), beat: between(0, 9) });
-    if (i < 2) { this.perch = this.free(); this.at = [...PERCHES[this.perch]]; this.fold = 1; this.size = 0.34; this.rest(between(3, 9)); } else {
+    Object.assign(this, { taken, at: [0, 0, 0], heading: between(0, 6.3), lean: 0, pitch: 0, fold: 0, flap: between(0, 6), power: 0.5, size: FLYING, way: Math.random() < 0.5 ? 1 : -1, sweep: between(0, 6.3), beat: between(0, 9) });
+    if (i < 2) { this.perch = this.free(); this.at = [...PERCHES[this.perch]]; this.fold = 1; this.size = STANDING; this.rest(between(3, 9)); } else {
       this.at = this.somewhere(); this.speed = [this.way, 0, 0]; this.roam();
     }
   }
@@ -174,14 +176,14 @@ class Gull {
 
   step(dt, time) {
     const soft = (rate) => 1 - Math.exp(-dt * rate);
-    let power; let pitch = 0; let lean = 0; let fold = 0; let size = 0.62;
+    let power; let pitch = 0; let lean = 0; let fold = 0; let size = FLYING;
     if (this.state === 'rest') {
       this.wait -= dt; this.glance -= dt;
       if (this.glance < 0) { this.facing = this.heading + between(-1.3, 1.3); this.glance = between(1.2, 5); this.nod = Math.random() < 0.35 ? 1.1 : 0; }
       this.nod = Math.max((this.nod ?? 0) - dt, 0);
       this.heading += (this.facing - this.heading) * soft(5);
       pitch = 0.30 - Math.sin(Math.min(this.nod, 1) * Math.PI) * 0.5;
-      power = 0; fold = 1; size = 0.34;
+      power = 0; fold = 1; size = STANDING;
       if (this.wait < 0) this.leave();
     } else {
       const { from, start, to, end, long } = this.trip;
@@ -202,10 +204,10 @@ class Gull {
       pitch = Math.max(-0.45, Math.min(0.5, Math.atan2(vy, Math.max(pace, 0.4)) * 0.7));
       const effort = Math.min(Math.max(Math.sin(time * 0.6 + this.beat) * 2.2 + 0.6 + vy * 2.2, 0.05), 1); // some wingbeats, then a glide
       power = effort;
-      if (this.state === 'rise') { power = 1.25 - 0.3 * u; size = 0.34 + 0.28 * u; }
+      if (this.state === 'rise') { power = 1.25 - 0.3 * u; size = STANDING + (FLYING - STANDING) * u; }
       if (this.state === 'land') {
         const flare = Math.max((u - 0.72) / 0.28, 0); // tilt back and beat hard to stop
-        size = 0.62 - 0.28 * u; power = effort * (1 - flare) + 1.15 * flare; pitch += Math.sin(flare * Math.PI) * 0.65; fold = u > 0.985 ? 1 : 0;
+        size = FLYING - (FLYING - STANDING) * u; power = effort * (1 - flare) + 1.15 * flare; pitch += Math.sin(flare * Math.PI) * 0.65; fold = u > 0.985 ? 1 : 0;
       }
       if (u >= 1) {
         if (this.state === 'land') { this.at = [...to]; this.rest(); } else if (this.taken.size < 4 && this.state !== 'rise' && Math.random() < 0.3) this.land(); else this.roam();
