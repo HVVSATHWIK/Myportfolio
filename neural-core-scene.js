@@ -1236,9 +1236,10 @@ function initLiquidGlassScene() {
     const rawDt = (now - lastFrameMs) / 1000;
     lastFrameMs = now;
 
-    // Smooth continuous time accumulation; never resets when cursor stops or jumps after tab hide
+    // Smooth continuous time accumulation; always animates calmly without cursor or scroll input
     const dt = clamp(rawDt, 0.001, 0.08);
-    simTime = advanceSimTime(simTime, rawDt, false);
+    const ambientTimeScale = prefersReducedMotion ? 0.32 : 0.58;
+    simTime = advanceSimTime(simTime, rawDt * ambientTimeScale, false);
 
     renderSingleFrame(simTime, dt);
 
@@ -1248,7 +1249,7 @@ function initLiquidGlassScene() {
   }
 
   function startLoop() {
-    if (prefersReducedMotion || isRunning) return;
+    if (isRunning) return;
     isRunning = true;
     lastFrameMs = performance.now();
     frameHandle = scheduleNext(tick);
@@ -1260,17 +1261,11 @@ function initLiquidGlassScene() {
     frameHandle = null;
   }
 
-  if (!prefersReducedMotion) {
-    startLoop();
-  }
+  startLoop();
 
   // Event listeners
   function onScroll() {
     targetScroll = getScrollProgress();
-    if (prefersReducedMotion) {
-      smoothedScroll = targetScroll;
-      renderSingleFrame(simTime, 0.016);
-    }
   }
 
   function onPointerMove(e) {
@@ -1313,7 +1308,7 @@ function initLiquidGlassScene() {
   function onVisibilityChange() {
     if (document.hidden) {
       stopLoop();
-    } else if (!prefersReducedMotion) {
+    } else {
       startLoop();
     }
   }

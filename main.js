@@ -123,7 +123,32 @@ function initActiveNav() {
     const sections = Array.from(document.querySelectorAll('section[id]'));
     const links = Array.from(document.querySelectorAll('.nav-links a'));
     const nav = document.querySelector('.glass-nav');
+    const scrollIndicator = document.querySelector('.scroll-indicator');
     
+    if (scrollIndicator) {
+        scrollIndicator.setAttribute('role', 'button');
+        scrollIndicator.setAttribute('tabindex', '0');
+        scrollIndicator.setAttribute('aria-label', 'Scroll to About section');
+
+        const scrollToAbout = () => {
+            const about = document.querySelector('#about');
+            if (!about) return;
+            const targetY = about.getBoundingClientRect().top + window.scrollY - 80;
+            window.scrollTo({
+                top: Math.max(0, targetY),
+                behavior: prefersReducedMotion ? 'auto' : 'smooth'
+            });
+        };
+
+        scrollIndicator.addEventListener('click', scrollToAbout);
+        scrollIndicator.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                scrollToAbout();
+            }
+        });
+    }
+
     if (!sections.length || !links.length) return;
 
     const linkById = new Map(links.map(link => [link.getAttribute('href')?.slice(1), link]));
@@ -136,6 +161,11 @@ function initActiveNav() {
         // Nav background
         if (y > 50) nav.classList.add('scrolled');
         else nav.classList.remove('scrolled');
+
+        // Hide scroll indicator once visitor scrolls past the top of the hero
+        if (scrollIndicator) {
+            scrollIndicator.classList.toggle('is-hidden', y > 40);
+        }
 
         // Active link
         let currentId = sections[0].id;
