@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Veer Hari's portfolio",
+  "description": "Veerendranath VS Hari's portfolio",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
