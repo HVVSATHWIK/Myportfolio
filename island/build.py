@@ -1,4 +1,4 @@
-"""Models Veer's island, lights it at sunset and at night, and bakes the light. Usage: python build.py preview|bake"""
+"""Models Veer's island, lights it at sunset and at night, and bakes the light. Usage: python build.py preview|bake|crops"""
 import bpy, bmesh, math, random, sys, json, os
 import numpy as np
 from mathutils import Vector, Matrix, noise
@@ -316,4 +316,4 @@ if MODE=='preview':
             cam.location=c; cam.rotation_euler=(Vector(t)-Vector(c)).to_track_quat('-Z','Y').to_euler(); S.render.filepath=f'{OUT}p{k}.png'; bpy.ops.render.render(write_still=True); k+=1
     sys.exit()
 bpy.ops.wm.save_as_mainfile(filepath=OUT+'isle.blend')
-exec(open(HERE+'bake.py').read())
+exec(open(HERE+('crops.py' if MODE=='crops' else 'bake.py')).read())
