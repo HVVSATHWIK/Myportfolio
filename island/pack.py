@@ -12,6 +12,7 @@ for n in('terrain','build'):
     for w in('day','night'):
         a=np.load(O+f'{n}_{w}.npy')[...,:3]; im=Image.fromarray(u8(tone(a*EXPO[w])))
         for size,tag in((2048,''),(1024,'-s')): im.resize((size,size),Image.LANCZOS).save(W+f'{n}-{w}{tag}.webp',quality=80,method=6)
+for w in('day','night'): Image.fromarray(u8(tone(np.load(O+f'falls_{w}.npy')[...,:3]*EXPO[w]))).save(W+f'falls-{w}.webp',quality=82,method=6)
 blobs=[];meta={}; at=0
 def put(k,a):
     global at
@@ -24,10 +25,10 @@ def delta(a): a=a.astype(np.int64).reshape(len(a),-1); return np.diff(a,axis=0,p
 def planes(a,bits):                                   # low bytes first, then high bytes
     d=delta(a).ravel(); d=np.where(d>=0,2*d,-2*d-1).astype(np.uint32); return np.concatenate([((d>>(8*k))&255).astype(np.uint8) for k in range(bits//8)])
 def quant(co): return np.round((co-LO)/SPAN*65535).clip(0,65535).astype(np.uint16)
-for n in('terrain','build','plants'):
+for n in('terrain','build','falls','plants'):
     d=np.load(O+n+'.npz'); L=d['tri_loop']; V=d['loop_vert']; co=d['co']; tri=V[L]
     p=co[tri]; area=np.linalg.norm(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1); keep=(area>1e-9)&~(p[...,2].max(1)<-.75)
-    if n=='build': keep&=~np.load(O+'crop_mask.npy')
+    if n=='build': keep&=~np.load(O+'crop_mask.npy')&~np.load(O+'falls_mask.npy')
     if n=='build': keep&=~((p[...,2].max(1)-height(p[...,0],p[...,1]).max(1))<-.06)       # buried
     if n=='build': later=np.load(O+'places_mask.npy'); first_=np.flatnonzero(keep&~later); keep=np.r_[first_,np.flatnonzero(keep&later)]      # parts that the walk-in places replace go last
     L=L[keep]; tri=tri[keep]
@@ -57,9 +58,9 @@ def smooth(p,n):
         for s in np.linspace(0,1,12,endpoint=False): a,b,c,d=q[k-1:k+3]; o.append(.5*(2*b+(c-a)*s+(2*a-5*b+4*c-d)*s*s+(3*b-a-3*c+d)*s**3))
     o=np.array(o+[p[-1]]); g=np.r_[0,np.cumsum(np.linalg.norm(np.diff(o,axis=0),axis=1))]; return np.stack([np.interp(np.linspace(0,g[-1],n),g,o[:,k]) for k in range(2)],1),g[-1]
 walks=[]
-for p in([(1.05,-7.4),(1.0,-6.8),(.2,-4.6),(.03,-2.95)],[(1.75,-1.62),(3.0,-2.4),(3.55,-2.72)],[(-1.45,.75),(-1.4,1.8),(-3.0,2.15)],[(-3.73,-5.12),(-4.67,-5.46),(-5.55,-5.79)]):
+for p in([(1.05,-7.4),(1.0,-6.8),(.2,-4.6),(.03,-2.95)],[(2.15,-1.98),(3.0,-2.4),(3.55,-2.72)],[(-1.45,.75),(-1.4,1.8),(-3.0,2.15)],[(-3.73,-5.12),(-4.67,-5.46),(-5.55,-5.79)]):
     q,length=smooth(p,32); walks.append({'length':round(float(length),2),'at':[[round(float(x),3),round(float(height(x,y)),3),round(float(-y),3)] for x,y in q]})
-head=json.dumps({'lo':LO.tolist(),'span':SPAN,'parts':meta,'lamps':lamps,'walks':walks,'beacon':[round(float(top[0]),3),round(float(top[2]),3),round(float(-top[1]),3)]}).encode(); head+=b' '*(-len(head)%4)
+head=json.dumps({'lo':LO.tolist(),'span':SPAN,'parts':meta,'lamps':lamps,'walks':walks,'person':[-.62,round(float(height(-.62,-2.95)),3),2.95],'beacon':[round(float(top[0]),3),round(float(top[2]),3),round(float(-top[1]),3)]}).encode(); head+=b' '*(-len(head)%4)
 raw=struct.pack('<I',len(head))+head+b''.join(blobs); open(W+'island.dat','wb').write(gzip.compress(raw,9,mtime=0))
 # how deep the water is, for the shallows and foam
 g=np.linspace(-14,14,256); X,Y=np.meshgrid(g,-g); z=np.nan_to_num(height(X,Y),nan=-2); Image.fromarray(u8(gaussian_filter(np.clip(1+z/1.6,0,1),1.0))).save(W+'shallows.webp',lossless=True)
