@@ -1,4 +1,4 @@
-"""Models Veer's island, lights it at sunset and at night, and bakes the light. Usage: python build.py preview|bake|crops"""
+"""Models Veer's island, lights it at sunset and at night, and bakes the light. Usage: python build.py preview|bake|crops|rock"""
 import bpy, bmesh, math, random, sys, json, os
 import numpy as np
 from mathutils import Vector, Matrix, noise
@@ -78,20 +78,52 @@ def ground_mat():
     tc=n.new('ShaderNodeTexCoord'); geo=n.new('ShaderNodeNewGeometry'); s1=n.new('ShaderNodeSeparateXYZ'); s2=n.new('ShaderNodeSeparateXYZ'); l.new(geo.outputs['Normal'],s1.inputs[0]); l.new(geo.outputs['Position'],s2.inputs[0])
     big,mid,fine=ns(.55),ns(3.2),ns(17)
     grass=ramp(math_('ADD',math_('MULTIPLY',big,.6),math_('MULTIPLY',fine,.4)),[(.36,(.030,.050,.012)),(.5,(.070,.098,.022)),(.64,(.145,.150,.045))])
-    strat=n.new('ShaderNodeTexWave'); strat.bands_direction='Z'; strat.inputs['Scale'].default_value=1.5; strat.inputs['Distortion'].default_value=11; strat.inputs['Detail'].default_value=5; l.new(tc.outputs['Object'],strat.inputs['Vector'])
-    rock=ramp(math_('ADD',math_('MULTIPLY',strat.outputs[1],.13),math_('ADD',math_('MULTIPLY',mid,.55),math_('MULTIPLY',big,.32))),[(.36,(.065,.053,.044)),(.5,(.175,.148,.122)),(.63,(.34,.30,.25))])
+    # ---- rock: broad colour, faint tilted layers, water streaks, cracks, dark crevices and pale edges
+    def stretched(scale,turn,s,d,dist=0):
+        q=n.new('ShaderNodeMapping'); q.inputs['Scale'].default_value=scale; q.inputs['Rotation'].default_value=turn; l.new(tc.outputs['Object'],q.inputs['Vector'])
+        x=n.new('ShaderNodeTexNoise'); x.inputs['Scale'].default_value=s; x.inputs['Detail'].default_value=d; x.inputs['Roughness'].default_value=.62; x.inputs['Distortion'].default_value=dist; l.new(q.outputs[0],x.inputs['Vector']); return x.outputs[0]
+    warp=n.new('ShaderNodeTexNoise'); warp.inputs['Scale'].default_value=1.7; warp.inputs['Detail'].default_value=5; l.new(tc.outputs['Object'],warp.inputs['Vector'])
+    def cracks(scale,amount,squash):
+        v=n.new('ShaderNodeVectorMath'); v.operation='MULTIPLY_ADD'; l.new(warp.outputs[1],v.inputs[0]); v.inputs[1].default_value=(amount,)*3; l.new(tc.outputs['Object'],v.inputs[2])
+        q=n.new('ShaderNodeMapping'); q.inputs['Scale'].default_value=squash; q.inputs['Rotation'].default_value=(.25,.18,.4); l.new(v.outputs[0],q.inputs['Vector'])
+        x=n.new('ShaderNodeTexVoronoi'); x.feature='DISTANCE_TO_EDGE'; x.inputs['Scale'].default_value=scale; l.new(q.outputs[0],x.inputs['Vector']); return x.outputs[0]
+    layers=stretched((.30,.30,4.6),(.16,.10,0),1.5,7,.25); streaks=stretched((3.2,3.2,.42),(0,0,0),1.5,6,.4); grit=ns(42,5); lumps=ns(1.35,9)
+    big_crack=cracks(1.0,1.15,(1.25,1.25,.36)); small_crack=cracks(2.9,.75,(1.3,1.3,.42)); flaw=stretched((1,1,.6),(.3,.1,.2),1.15,5,.6)
+    here=step(flaw,.50,.60); here2=step(flaw,.52,.42)            # cracks fade in and out instead of joining into a net
+    tone=math_('ADD',math_('ADD',math_('MULTIPLY',lumps,.30),math_('MULTIPLY',layers,.36)),math_('ADD',math_('MULTIPLY',mid,.16),math_('MULTIPLY',grit,.18)))
+    rock=ramp(tone,[(.36,(.085,.078,.072)),(.46,(.165,.150,.135)),(.54,(.255,.232,.205)),(.66,(.40,.372,.335))])
+    warm=n.new('ShaderNodeRGB'); warm.outputs[0].default_value=(.235,.165,.105,1); rock=mix(math_('MULTIPLY',step(big,.52,.66),.38),rock,warm.outputs[0])        # rusty patches
+    def darken(f,c,amount): x=n.new('ShaderNodeRGB'); x.outputs[0].default_value=(*amount,1); return mix(f,c,x.outputs[0])
+    steep=step(s1.outputs[2],.80,.45)
+    rock=darken(math_('MULTIPLY',math_('MULTIPLY',step(streaks,.53,.68),steep),.55),rock,(.050,.047,.045))
+    rock=darken(math_('MULTIPLY',math_('MULTIPLY',step(big_crack,.034,.004),here),.78),rock,(.030,.028,.026)); rock=darken(math_('MULTIPLY',math_('MULTIPLY',step(small_crack,.030,.004),here2),.42),rock,(.050,.046,.042))
+    pt=geo.outputs['Pointiness']; rock=darken(math_('MULTIPLY',step(pt,.492,.455),.55),rock,(.040,.038,.036)); rock=darken(math_('MULTIPLY',step(pt,.510,.550),.40),rock,(.47,.44,.40))
+    rock=darken(math_('MULTIPLY',math_('MULTIPLY',step(s1.outputs[2],.55,.78),step(math_('ADD',math_('MULTIPLY',mid,.6),math_('MULTIPLY',fine,.4)),.47,.58)),.75),rock,(.060,.080,.022))   # moss on ledges
     sand=ramp(fine,[(.35,(.40,.30,.19)),(.65,(.58,.46,.31))])
     slope=step(math_('ADD',s1.outputs[2],math_('MULTIPLY',mid,.16)),.96,.80)
     col=mix(slope,grass,rock); beach=step(math_('ADD',s2.outputs[2],math_('MULTIPLY',mid,-.22)),.36,.16)
     flat=step(s1.outputs[2],.80,.90); col=mix(math_('MULTIPLY',beach,flat),col,sand)
     at=n.new('ShaderNodeAttribute'); at.attribute_name='path'; stone=ramp(fine,[(.35,(.26,.21,.155)),(.65,(.45,.375,.28))]); col=mix(step(math_('ADD',at.outputs['Fac'],math_('MULTIPLY',fine,.35)),.55,.8),col,stone)
     wet=step(s2.outputs[2],.12,-.02); dark=n.new('ShaderNodeRGB'); dark.outputs[0].default_value=(.045,.05,.045,1); col=mix(math_('MULTIPLY',wet,.75),col,dark.outputs[0])
-    l.new(col,b.inputs['Base Color']); bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.9; bp.inputs['Distance'].default_value=.06; l.new(math_('ADD',mid,math_('MULTIPLY',fine,.5)),bp.inputs['Height']); l.new(bp.outputs[0],b.inputs['Normal'])
+    l.new(col,b.inputs['Base Color']); bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.9; bp.inputs['Distance'].default_value=.06; rocky=math_('ADD',math_('ADD',math_('MULTIPLY',lumps,1.6),math_('MULTIPLY',layers,1.9)),math_('ADD',math_('MULTIPLY',math_('MULTIPLY',step(big_crack,.05,0),here),-.85),math_('ADD',math_('MULTIPLY',math_('MULTIPLY',step(small_crack,.05,0),here2),-.34),math_('ADD',math_('MULTIPLY',grit,.34),math_('MULTIPLY',streaks,.55)))))
+    soft=math_('ADD',mid,math_('MULTIPLY',fine,.5)); height_=math_('ADD',math_('MULTIPLY',soft,math_('SUBTRACT',1,slope)),math_('MULTIPLY',rocky,math_('MULTIPLY',slope,1.35))); l.new(height_,bp.inputs['Height']); l.new(bp.outputs[0],b.inputs['Normal'])
     return m
 def obj(name,v,f,m,smooth=False):
     me=bpy.data.meshes.new(name); me.from_pydata(v,[],f); me.update(); o=bpy.data.objects.new(name,me); S.collection.objects.link(o); me.materials.append(m)
     if smooth: me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
     return o
+def craggy():
+    """Breaks steep faces into ledges and blocks. Flat ground, paths and building sites stay as they are."""
+    V=np.array(verts); me=bpy.data.meshes.new('tmp'); me.from_pydata(verts,[],faces); me.update(); nn=np.array([v.normal for v in me.vertices]); bpy.data.meshes.remove(me)
+    for k,(p,q) in enumerate(zip(V,nn)):
+        w=sm(.86,.62,q[2])*(1-pw[k])*sm(-.35,.15,p[2])
+        for sx,sy,sh,sr in SITES.values(): w*=sm(sr*.95,sr*1.25,math.hypot(p[0]-sx,p[1]-sy))
+        if w<=0: continue
+        a=Vector((p[0]*1.25,p[1]*1.25,p[2]*.95)); d=noise.voronoi(a+noise.noise_vector(a*1.4)*.35)[0]; block=min(d[1]-d[0],.6)/.6
+        led=p[2]*3.1+noise.noise(Vector((p[0]*.7,p[1]*.7,0)))*1.5; led=led-math.floor(led); led=sm(0,.35,led)-sm(.75,1,led)
+        m=.11*(block-.45)+.10*(led-.5)+.12*noise.fractal(a*2.4,1,2,4)
+        verts[k]=(p[0]+q[0]*m*w,p[1]+q[1]*m*w,p[2]+q[2]*m*w)
+craggy()
 terrain=obj('terrain',verts,faces,ground_mat(),True); at=terrain.data.attributes.new('path','FLOAT','POINT'); at.data.foreach_set('value',pw)
 BUILD=[]; PLANTS=[]
 def add(o,where=BUILD): where.append(o); return o
@@ -316,4 +348,4 @@ if MODE=='preview':
             cam.location=c; cam.rotation_euler=(Vector(t)-Vector(c)).to_track_quat('-Z','Y').to_euler(); S.render.filepath=f'{OUT}p{k}.png'; bpy.ops.render.render(write_still=True); k+=1
     sys.exit()
 bpy.ops.wm.save_as_mainfile(filepath=OUT+'isle.blend')
-exec(open(HERE+('crops.py' if MODE=='crops' else 'bake.py')).read())
+exec(open(HERE+{'crops':'crops.py','rock':'rock.py'}.get(MODE,'bake.py')).read())

@@ -35,6 +35,11 @@ for n in('terrain','build','plants'):
     if 'uv' in d and n!='plants':
         uv=np.round(d['uv'][L.ravel()]*65535).clip(0,65535).astype(np.uint16); key=np.concatenate([tri.reshape(-1,1).astype(np.int64),uv.astype(np.int64)],1); u,ix,inv=np.unique(key,axis=0,return_index=True,return_inverse=True)
         o,idx=order(inv.reshape(-1),len(u)); pos=co[u[o,0]]; put(n+'.uv',planes(uv[ix][o],24))
+        if n=='terrain':                              # which way each point faces, and how much bare rock it is
+            nn=np.zeros_like(co); fn=np.cross(p[keep][:,1]-p[keep][:,0],p[keep][:,2]-p[keep][:,0])
+            for k in range(3): np.add.at(nn,tri[:,k],fn)
+            nn/=np.maximum(np.linalg.norm(nn,axis=1,keepdims=True),1e-9); q=u[o,0]; s=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); rock=s(.86,.70,nn[q,2])*s(-.1,.3,pos[:,2])
+            side=np.abs(nn[q,0])/np.maximum(np.abs(nn[q,0])+np.abs(nn[q,1]),1e-6); put('terrain.rock',(np.diff(np.stack([u8(rock),u8(side)],1).astype(np.int16),axis=0,prepend=0)&255).astype(np.uint8).T.copy())
     else:
         u,ix,inv=np.unique(tri.ravel(),return_index=True,return_inverse=True); pos=co[u]
         o,idx=order(inv.reshape(-1),len(u)); u=u[o]; pos=pos[o]

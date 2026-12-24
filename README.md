@@ -33,6 +33,7 @@ pip install bpy numpy scipy pillow opencv-python
 cd island
 python photo.py            # cuts out the photo for the hologram
 python build.py bake 1     # models the island and bakes its light
+python build.py rock       # only after changing the rock: bakes just the ground again
 python build.py crops      # grows the greenhouse plants and bakes theirs
 python pack.py             # writes assets/island
 ```
