@@ -138,10 +138,24 @@ kbd { display: inline-block; min-width: 1.6em; margin: 0 0.12em; padding: 0.05em
 }
 @media (max-width: 34rem) { .walk-top { gap: 0.4rem; } .where { width: 100%; font-size: 1.125rem; } .walk-top label { margin-right: auto; } .walk-top button, .walk-top select { padding-inline: 0.8rem; } }
 
+/* ---- what Veer says */
+#say { position: fixed; z-index: 11; left: 50%; top: 50%; width: max-content; max-width: min(21rem, calc(100vw - 1.5rem)); padding: 0.9rem 1.1rem 0.75rem; translate: -50% -100%; border-radius: 1rem; background: var(--chalk); color: var(--deep); font-size: 1.0625rem; line-height: 1.42; box-shadow: 0 0.6rem 2rem rgb(7 15 28 / 0.35); }
+#say::after { content: ''; position: absolute; left: 50%; bottom: -0.45rem; width: 0.95rem; height: 0.95rem; background: inherit; rotate: 45deg; translate: -50% 0; }
+#say.under { translate: -50% 0; }
+#say.under::after { bottom: auto; top: -0.45rem; }
+#say p { font-weight: 560; }
+#say .links { margin-top: 0.5rem; }
+#say .links a { color: #8a4b08; font-size: 1rem; }
+#say .tools { display: flex; gap: 1.2rem; margin-top: 0.5rem; }
+#say .tools button { min-height: 1.75rem; padding: 0; border: 0; background: none; color: #46566b; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+.tappable { cursor: pointer; }
+
 /* Names over the island on the first screen. */
 #labels a { position: absolute; left: 0; top: 0; padding-bottom: 1.9rem; font-size: 0.9375rem; font-weight: 600; text-decoration: none; text-shadow: 0 0 0.75rem rgb(7 15 28 / 0.75), 0 0 2px rgb(7 15 28 / 0.6); white-space: nowrap; }
 #labels a::after { content: ''; position: absolute; left: 50%; bottom: 0.3rem; width: 1px; height: 1.4rem; background: currentColor; }
 #labels a:hover { color: var(--lamp); }
+#labels .me { padding: 1.1rem 0 0; color: var(--lamp); translate: 0 100%; } /* below him, clear of the water */
+#labels .me::after { top: 0.1rem; bottom: auto; height: 0.85rem; }
 
 /* ---- the part of the page without the island */
 .solid { position: relative; z-index: 1; background: var(--deep); cursor: auto; touch-action: auto; }

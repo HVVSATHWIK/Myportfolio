@@ -64,7 +64,7 @@ def fill(d,keep,lowest,highest,floors):               # low flat things can be w
     for p,l in zip(P,L):                              # sample every surface finely
         k=min(int(max(np.linalg.norm(p[1]-p[0]),np.linalg.norm(p[2]-p[0]),np.linalg.norm(p[2]-p[1]))/.03)+1,60); a,b=np.meshgrid(np.arange(k+1)/k,np.arange(k+1)/k); m=a+b<=1.0001; a,b=a[m][:,None],b[m][:,None]; pts.append(p[0]*(1-a-b)+p[1]*a+p[2]*b)
     q=np.concatenate(pts); r=((q[:,1]-LO)/CELL).astype(int).clip(0,N-1); s=((q[:,0]-LO)/CELL).astype(int).clip(0,N-1); h=q[:,2]-hgt[r,s]; m=(h>lowest)&(h<highest); n_=np.zeros((N,N),int); np.add.at(n_,(r[m],s[m]),1); return n_>0
-B=np.load(O+'build.npz'); kb=~np.load(O+'crop_mask.npy')&~np.load(O+'places_mask.npy'); block|=fill(B,kb,.10,.33,True); K=np.load(O+'plants.npz'); block|=fill(K,np.ones(len(K['tri_loop']),bool),.10,.24,False)
+B=np.load(O+'build.npz'); kb=~np.load(O+'crop_mask.npy')&~np.load(O+'places_mask.npy')&~np.load(O+'falls_mask.npy'); block|=fill(B,kb,.10,.33,True); Q=np.load(O+'falls.npz'); block|=fill(Q,np.ones(len(Q['tri_loop']),bool),.10,.40,True); K=np.load(O+'plants.npz'); block|=fill(K,np.ones(len(K['tri_loop']),bool),.10,.24,False)
 X,Y=np.meshgrid(LO+(np.arange(N)+.5)*CELL,LO+(np.arange(N)+.5)*CELL)
 def local(n): q=J[n]; a=q['rot']; x,y=X-q['at'][0],Y-q['at'][1]; return math.cos(a)*x+math.sin(a)*y,-math.sin(a)*x+math.cos(a)*y,q['at'][2]
 x,y,z=local('city'); m=(abs(x)<2.0)&(abs(y)<1.8); block[m]=False; hgt=np.where((abs(x)<1.78)&(abs(y)<1.58),z+G,hgt)

@@ -140,7 +140,7 @@ export function createWalker(world) {
 
   // ---- what is in the way
   const opened = { dojo: false, dome: false };
-  const solids = [dojo, dome, city].flatMap((p) => p.solids);
+  const solids = [...[dojo, dome, city].flatMap((p) => p.solids), { at: [head.person[0], head.person[2]], r: 0.055 }];
   function push(x, z, r) { // moves a circle out of walls and posts
     for (let k = 0; k < 4; k++) {
       let moved = false;
@@ -208,6 +208,8 @@ export function createWalker(world) {
       drum() { places.kicks.drum = 0; sounds.drum(); }, bag() { places.kicks.bag = 0; places.push = new (places.dojo.axis)(Math.cos(me.yaw), 0, -Math.sin(me.yaw)); sounds.bag(); }, dummy() { places.kicks.dummy = 0; sounds.dummy(); },
       scope() { places.spin.wanted += 0.9; sounds.scope(); }, page() { places.dark = places.dark ? 0 : 1; sounds.page(); }, link: go(u.href),
     }[u.kind] })),
+    { at: [head.person[0], 0, head.person[2]], reach: 0.75, say: () => 'Say hi to Veer', act: () => hooks.onTalk() },
+    { at: [0, 0, 1.9], reach: 1.25, say: () => 'Hear the welcome', act: () => hooks.onWelcome() },
     { at: [-5.5, 0, 2.9], reach: 1.15, say: () => 'Open AgriResolve AI', act: go('https://agri-resolve-ai.vercel.app/') },
     { at: [0.25, 0, -5.9], reach: 1.1, say: () => 'Open NetMonit', act: go('https://netmonit-aa2cd.web.app/') },
   ];
