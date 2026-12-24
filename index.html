@@ -15,10 +15,10 @@
   <link rel="canonical" href="https://veerhari.vercel.app/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="portfolio.css?v=15">
+  <link rel="stylesheet" href="portfolio.css?v=16">
   <script type="importmap">{ "imports": { "three": "./vendor/three.js" } }</script>
   <link rel="modulepreload" href="vendor/three.js">
-  <script type="module" src="main.js?v=17"></script>
+  <script type="module" src="main.js?v=18"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -35,7 +35,7 @@
       <label>
         <select aria-label="Go to a place">
           <option value="" disabled selected hidden>Go to…</option>
-          <option value="plaza">Hologram</option>
+          <option value="plaza">Waterfall and Veer</option>
           <option value="dojo">Robo-Dojo</option>
           <option value="farm">AgriResolve AI</option>
           <option value="dome">LitasDark</option>
@@ -54,6 +54,12 @@
     </div>
     <div class="stick" aria-hidden="true"><i></i></div>
   </section>
+
+  <div id="say" role="status" hidden>
+    <p></p>
+    <div class="links" hidden><a href="https://github.com/HVVSATHWIK" target="_blank" rel="noopener">GitHub</a><a href="https://www.linkedin.com/in/veerhari/" target="_blank" rel="noopener">LinkedIn</a><a href="mailto:veerhari56@gmail.com">Email</a></div>
+    <div class="tools"><button type="button" class="mute">Voice off</button><button type="button" class="close">Close</button></div>
+  </div>
 
   <header class="top">
     <a class="brand" href="#top">Veerendranath VS Hari</a>
@@ -96,7 +102,7 @@
           <h2>I start with something I don’t understand.</h2>
           <p>Then I build it until I do. That is how I ended up with a neural network built from scratch, AI agents that argue with each other, and a browser tool that repaints PDFs.</p>
           <p>I’m currently a part-time research consultant at WorldQuant BRAIN, and last summer I was an AI intern at Stefanini India. I also enter Kaggle competitions in fields that are new to me. Recent ones cover AI agent security, quantum circuits and American football.</p>
-          <p class="links"><a href="https://github.com/HVVSATHWIK">GitHub</a><a href="https://www.linkedin.com/in/veerhari/">LinkedIn</a><a href="mailto:veerhari56@gmail.com">Email</a></p>
+          <p class="links"><button type="button" class="step-in" id="hello" hidden>Hear it from me</button><a href="https://github.com/HVVSATHWIK">GitHub</a><a href="https://www.linkedin.com/in/veerhari/">LinkedIn</a><a href="mailto:veerhari56@gmail.com">Email</a></p>
         </div>
       </div>
     </section>

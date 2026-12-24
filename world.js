@@ -1,11 +1,11 @@
 import {
   AddEquation, BufferAttribute, BufferGeometry, CircleGeometry, CustomBlending, CylinderGeometry, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Points, RepeatWrapping, Scene, ShaderMaterial, Sphere, SphereGeometry, TextureLoader, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
+import { createFalls } from './falls.js';
 import { createLife } from './life.js';
 import { SCENES } from './scenes.js';
 
 const ASSETS = 'assets/island/';
-const PROJECTOR = new Vector3(0, 1.36, 1);
 
 // All light on the island was computed ahead of time, once at sunset and once at
 // night, and stored in textures. The graphics card only blends the two, so there
@@ -98,9 +98,9 @@ export async function createWorld(canvas, { moving, onReady }) {
   const [{ head, geometry }, ...maps] = await Promise.all([
     readIsland(),
     load(`terrain-day${ground}.webp`), load(`terrain-night${ground}.webp`), load(`build-day${size}.webp`), load(`build-night${size}.webp`),
-    load('clouds.webp', true), load('waves.webp', true), load('shallows.webp'), load('veer.webp'), load('veer-depth.webp'), load('stone.webp', true),
+    load('clouds.webp', true), load('waves.webp', true), load('shallows.webp'), load('stone.webp', true), load('falls-day.webp'), load('falls-night.webp'),
   ]);
-  const [terrainDay, terrainNight, buildDay, buildNight, clouds, waves, shallows, photo, depth, stone] = maps;
+  const [terrainDay, terrainNight, buildDay, buildNight, clouds, waves, shallows, stone, fallsDay, fallsNight] = maps;
 
   const time = { value: 0 };
   const night = { value: 0 };
@@ -187,6 +187,8 @@ export async function createWorld(canvas, { moving, onReady }) {
   };
   const buildings = addSolid(geometry('build'), baked(buildDay, buildNight));
   buildings.frustumCulled = false;
+  const cliff = baked(fallsDay, fallsNight);
+  addSolid(geometry('falls'), cliff).frustumCulled = false;
   addSolid(geometry('terrain'), groundMaterial).frustumCulled = false;
   // Plants are most of the work. Cut them into patches, so patches out of view are skipped.
   {
@@ -283,7 +285,7 @@ export async function createWorld(canvas, { moving, onReady }) {
   sea.renderOrder = 1;
   scene.add(sea);
 
-  // ---- glows: street lamps, the red light on the mast, and fireflies by the projector
+  // ---- glows: street lamps, the red light on the mast, and fireflies by the waterfall
   const glowPoints = [];
   for (const at of head.lamps) glowPoints.push([...at, 0, 1.5]);
   glowPoints.push([...head.beacon, 1, 1.3]);
@@ -310,70 +312,23 @@ export async function createWorld(canvas, { moving, onReady }) {
   glows.frustumCulled = false;
   island.add(glows);
 
-  // ---- the hologram: a photo bent into shape by a depth map, drawn as light
-  const hologram = new Group();
-  hologram.position.copy(PROJECTOR);
-  island.add(hologram);
-  const holoUniforms = { uPhoto: { value: photo }, uDepth: { value: depth }, uTime: time, uNight: night, uShow: { value: 0 }, uPixels: pixels, uGlitch: { value: 1 } };
-  const figure = new Mesh(new PlaneGeometry(1.98, 2.05, 110, 114).translate(0, 1.24, 0), new ShaderMaterial({
-    ...light, side: DoubleSide, uniforms: holoUniforms,
-    vertexShader: `uniform sampler2D uDepth; uniform float uTime, uGlitch; varying vec2 vUv; varying float vDepth;
-      void main() { vUv = uv; vDepth = texture2D(uDepth, uv).r; vec3 p = position; p.z += (vDepth - 0.42) * 0.72;
-        float burst = step(0.965, fract(sin(floor(uTime * 7.0) * 12.9898) * 43758.5453)) * uGlitch;
-        p.x += burst * 0.05 * step(0.6, fract(uv.y * 5.0 + uTime * 3.0));
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform sampler2D uPhoto, uDepth; uniform float uTime, uShow, uNight; varying vec2 vUv; varying float vDepth;
-      void main() {
-        vec4 t = texture2D(uPhoto, vUv);
-        float line = 0.5 + 0.5 * sin(vUv.y * 760.0 - uTime * 5.0);
-        line = mix(0.5, line, clamp(1.4 - fwidth(vUv.y) * 260.0, 0.0, 1.0)); // no shimmer when it is far away
-        float lum = dot(t.rgb, vec3(0.30, 0.59, 0.11));
-        vec3 beam = mix(vec3(0.02, 0.20, 0.34), vec3(0.62, 0.95, 1.0), smoothstep(-0.05, 0.62, lum));
-        vec3 c = mix(beam, sqrt(t.rgb) * vec3(0.72, 0.98, 1.08), 0.5);
-        float inner = texture2D(uPhoto, vUv, 3.2).a;
-        float rim = t.a * smoothstep(0.98, 0.45, inner);
-        c += vec3(0.20, 0.75, 1.0) * rim * 0.75;
-        c *= 0.88 + 0.20 * line;
-        float sweep = fract(uTime * 0.13) * 1.5 - 0.2;
-        c += vec3(0.25, 0.7, 0.9) * smoothstep(0.035, 0.0, abs(vUv.y - sweep)) * 0.45;
-        float a = t.a * uShow * smoothstep(0.0, 0.24, vUv.y) * (0.97 + 0.03 * sin(uTime * 21.0));
-        gl_FragColor = vec4(c * a * mix(0.85, 1.0, uNight), a * mix(0.72, 0.86, uNight));
-      }`,
-  }));
-  figure.renderOrder = 6;
-  hologram.add(figure);
-  const beam = new Mesh(new CylinderGeometry(1.12, 0.52, 2.2, 64, 1, true).translate(0, 1.12, 0), new ShaderMaterial({
-    ...light, side: DoubleSide, uniforms: holoUniforms,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uTime, uShow, uNight; varying vec2 vUv;
-      void main() { float s = sin(vUv.x * 150.0 + uTime * 0.5) * sin(vUv.x * 61.0 - uTime * 0.32); float k = pow(1.0 - vUv.y, 2.2) * (0.35 + 0.65 * s * s);
-        k += 0.5 * smoothstep(0.03, 0.0, abs(vUv.y - fract(uTime * 0.16))) * (1.0 - vUv.y);
-        gl_FragColor = vec4(vec3(0.16, 0.62, 0.85) * k * 0.42 * uShow * mix(0.35, 1.0, uNight), 0.0); }`,
-  }));
-  beam.renderOrder = 5;
-  hologram.add(beam);
-  const motes = new BufferGeometry();
-  motes.setAttribute('position', new BufferAttribute(new Float32Array(Array.from({ length: 90 }, (_, i) => [Math.cos(i * 2.4) * (0.45 + (i * 0.618) % 0.7), (i * 0.37) % 1, Math.sin(i * 2.4) * (0.45 + (i * 0.618) % 0.7)]).flat()), 3));
-  const dust = new Points(motes, new ShaderMaterial({
-    ...light, uniforms: holoUniforms,
-    vertexShader: `uniform float uTime, uPixels, uShow; varying float vA; void main() { vec3 p = position; float h = fract(p.y + uTime * 0.045); vA = sin(h * 3.14159) * uShow; p.y = h * 2.5; p.xz *= 0.8 + h * 0.35;
-      vec4 v = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = 0.026 * uPixels / -v.z; }`,
-    fragmentShader: 'varying float vA; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.5, 0.92, 1.0) * max(1.0 - r, 0.0) * vA, 0.0); }',
-  }));
-  dust.renderOrder = 7;
-  dust.frustumCulled = false;
-  hologram.add(dust);
+  // ---- the waterfall, and Veer standing next to it (he arrives once the page has settled)
+  const falls = await createFalls({ island, night, time, pixels, waves, stone, light, SKY, moving });
+  let person = null;
 
   const extras = []; // other things that move with the clock
+  extras.push((now) => falls.update(now));
+  let busy = false; // Veer is waving or talking, so draw at full speed
+  extras.push((now) => { if (person) busy = person.pose(now, camera, still && !busy); });
   const life = createLife({ head, night, sky: SKY });
   island.add(...life.ground, life.air);
 
   // ---- camera, driven by where the page is scrolled to
   const names = Object.keys(SCENES);
   const shots = names.map((name) => {
-    const { from: [x, y, z], to: [tx, ty, tz], night: dark, side, spin = false, photo: shown = 1 } = SCENES[name];
+    const { from: [x, y, z], to: [tx, ty, tz], night: dark, side, spin = false, lift = 0 } = SCENES[name];
     const reach = Math.hypot(x, z);
-    return { angle: Math.atan2(x, z), reach, height: y, tx, ty, tz, dark, side, spin: spin ? 1 : 0, shown, far: Math.hypot(x - tx, y - ty, z - tz) };
+    return { angle: Math.atan2(x, z), reach, height: y, tx, ty, tz, dark, side, spin: spin ? 1 : 0, lift, far: Math.hypot(x - tx, y - ty, z - tz) };
   });
   const short = (from, to) => to + Math.round((from - to) / (2 * Math.PI)) * 2 * Math.PI; // always turn the short way round
   for (let i = 1; i < shots.length; i++) shots[i].angle = short(shots[i - 1].angle, shots[i].angle);
@@ -394,7 +349,6 @@ export async function createWorld(canvas, { moving, onReady }) {
   let at = 0; // where the camera is, following behind
   let flight = null; // a direct trip to a place that was clicked
   let shot = shots[0];
-  let show = 0; // how much of the hologram has appeared
   let turn = 0; // how far the island has been turned by hand
   let speed = 0;
   let held = false;
@@ -412,9 +366,6 @@ export async function createWorld(canvas, { moving, onReady }) {
       camera.clearViewOffset();
       walker.aim(camera);
       night.value = walker.night;
-      holoUniforms.uShow.value = 1; hologram.visible = true;
-      const facing = Math.atan2(camera.position.x - PROJECTOR.x, camera.position.z - PROJECTOR.z);
-      hologram.rotation.y = facing * 0.92;
       return;
     }
     if (flight) {
@@ -429,13 +380,9 @@ export async function createWorld(canvas, { moving, onReady }) {
     camera.position.x += looking.x * reach * 0.022;
     camera.position.y = Math.max(camera.position.y - looking.y * reach * 0.012, 0.8);
     camera.lookAt(target);
-    if (small.matches) camera.setViewOffset(width, height, 0, height * lerp(0.2, 0.1, shot.spin), width, height);
+    if (small.matches) camera.setViewOffset(width, height, 0, height * (lerp(0.2, 0.1, shot.spin) + shot.lift), width, height);
     else camera.setViewOffset(width, height, -width * shot.side * 0.5, 0, width, height);
     night.value = shot.dark;
-
-    const shown = ease(show) * shot.shown;
-    holoUniforms.uShow.value = shown;
-    hologram.visible = shown > 0.01;
 
     // The island turns about its middle from afar, and about the subject up close.
     pivot.copy(target).multiplyScalar(1 - shot.spin);
@@ -443,9 +390,6 @@ export async function createWorld(canvas, { moving, onReady }) {
     island.rotation.y = turn;
     island.position.set(pivot.x - (pivot.x * Math.cos(turn) + pivot.z * Math.sin(turn)), 0, pivot.z - (-pivot.x * Math.sin(turn) + pivot.z * Math.cos(turn)));
     seaUniforms.uTurn.value.set(Math.sin(turn), Math.cos(turn));
-    // The hologram mostly faces the visitor, and still shows its depth as they move.
-    const facing = Math.atan2(camera.position.x - PROJECTOR.x, camera.position.z - PROJECTOR.z) - turn;
-    hologram.rotation.y = Math.atan2(Math.sin(facing), Math.cos(facing)) * 0.86;
   }
 
   // ---- drawing, at a size this machine can keep up with
@@ -469,7 +413,7 @@ export async function createWorld(canvas, { moving, onReady }) {
     wake();
   }
   function drawReflection() {
-    const others = [sky, sea, glows, hologram, life.air, ...life.ground].filter((o) => o.visible);
+    const others = [sky, sea, glows, ...falls.parts, ...(person?.parts ?? []), life.air, ...life.ground].filter((o) => o.visible);
     for (const o of others) o.visible = false;
     for (const mesh of solid) { mesh.material = mesh.userData.reflected; mesh.userData.culled = mesh.frustumCulled; mesh.frustumCulled = false; }
     renderer.setRenderTarget(mirrorImage);
@@ -548,15 +492,15 @@ export async function createWorld(canvas, { moving, onReady }) {
     const since = (now - last) / 1000; last = now;
     const gap = Math.min(since, 0.1);
     if (walker) {
-      const busy = walker.step(gap);
+      const walked = walker.step(gap) || busy;
       time.value += gap;
       owed += gap;
-      if (busy || dirty || owed > (frugal ? 0.12 : 0.03)) { owed = 0; draw(); dirty = false; }
-      if (busy && rushed && since < 0.3) slow = gap > 0.0235 ? slow + (gap > 0.045 ? 2.5 : 1) : Math.max(slow - 0.4, 0);
-      rushed = busy;
+      if (walked || dirty || owed > (frugal ? 0.12 : 0.03)) { owed = 0; draw(); dirty = false; }
+      if (walked && rushed && since < 0.3) slow = gap > 0.0235 ? slow + (gap > 0.045 ? 2.5 : 1) : Math.max(slow - 0.4, 0);
+      rushed = walked;
       if (slow > 24) { slow = 0; if (level < SIZES.length - 1) { level += 1; resize(); } else frugal = true; }
-      if (now - touched > 40000 && !busy) { running = false; return; }
-      if (busy) requestAnimationFrame(frame); else setTimeout(() => requestAnimationFrame(frame), frugal ? 100 : 20);
+      if (now - touched > 40000 && !walked) { running = false; return; }
+      if (walked) requestAnimationFrame(frame); else setTimeout(() => requestAnimationFrame(frame), frugal ? 100 : 20);
       return;
     }
     const before = at;
@@ -564,7 +508,6 @@ export async function createWorld(canvas, { moving, onReady }) {
     if (Math.abs(at - wanted) < 0.0004) at = wanted;
     if (flight) { flight.t += gap / flight.time; if (flight.t >= 1) flight = null; }
     looking.lerp(look, 1 - Math.exp(-gap * 3));
-    show = still ? 1 : Math.min(show + gap * 0.55, 1);
     const turned = turn;
     if (!held) {
       const whole = Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
@@ -575,7 +518,7 @@ export async function createWorld(canvas, { moving, onReady }) {
         speed *= 0.8;
       }
     }
-    const rush = dirty || held || flight !== null || before !== at || turned !== turn || show < 1 || looking.distanceToSquared(look) > 0.0004;
+    const rush = dirty || busy || held || flight !== null || before !== at || turned !== turn || looking.distanceToSquared(look) > 0.0004;
     const alone = now - touched > (document.hasFocus() ? 40000 : 8000);
     life_ = still ? 0 : Math.max(0, Math.min(1, life_ + (alone ? -gap / 2.5 : gap / 0.8)));
     if (!rush && life_ === 0) { running = false; if (owed) { owed = 0; draw(); } return; }
@@ -627,7 +570,7 @@ export async function createWorld(canvas, { moving, onReady }) {
 
   // ---- the places people can walk into, loaded once the page has settled
   let placesReady = null;
-  const internals = { renderer, scene, island, camera, night, time, head, SKY, GRAIN, HAZE, TO_SCREEN, ASSETS, groundMaterial, terrain: solid[1].geometry, terrainDay, addSolid, extras, solid, phone, weak, loader, wake: () => { dirty = true; touch(); } };
+  const internals = { renderer, scene, island, camera, night, time, head, SKY, GRAIN, HAZE, TO_SCREEN, person: () => person, ASSETS, groundMaterial, terrainDay, addSolid, extras, solid, phone, weak, loader, wake: () => { dirty = true; touch(); } };
   function loadPlaces() {
     placesReady ??= import('./places.js').then(({ createPlaces }) => createPlaces(internals)).then((places) => {
       buildings.geometry.setDrawRange(0, head.parts.build[2]);
@@ -637,10 +580,45 @@ export async function createWorld(canvas, { moving, onReady }) {
     return placesReady;
   }
 
+  // ---- Veer in 3D, and finding out what someone tapped
+  let personReady = null;
+  function loadPerson() {
+    personReady ??= import('./person.js').then(({ createPerson }) => createPerson({ island, night, time, stone, loader, ASSETS, HAZE, at: head.person, heading: 0.0, lamp: [0.4, head.person[1] + 0.47, 3.6] })).then((made) => {
+      person = made; dirty = true; wake();
+      return person;
+    });
+    return personReady;
+  }
+  const corner = new Vector3();
+  const boxOf = (points, least) => { // the part of the screen that some points cover
+    let [x0, y0, x1, y1] = [1e9, 1e9, -1e9, -1e9];
+    for (const p of points) {
+      corner.set(...p).applyMatrix4(island.matrixWorld).project(camera); if (corner.z > 1) return null;
+      const x = ((corner.x + 1) / 2) * width; const y = ((1 - corner.y) / 2) * height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    const px = Math.max((least - (x1 - x0)) / 2, 0); const py = Math.max((least - (y1 - y0)) / 2, 0);
+    return [x0 - px, y0 - py, x1 + px, y1 + py];
+  };
+  const within = (box, x, y) => box && x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3];
+  const personBox = (least = 40) => { if (!person) return null; const [x, y, z] = person.at; const s = 0.075; return boxOf([[x - s, y, z], [x + s, y, z], [x, y, z - s], [x, y, z + s], [x, y + person.tall, z]], least); };
+
   return {
     loadPlaces,
+    loadPerson,
+    // What is under this point of the screen: Veer, the waterfall, or nothing.
+    pick(x, y) {
+      if (within(personBox(), x, y)) return 'person';
+      const [cx, cy, cz] = falls.centre; const [a, b] = falls.size;
+      corner.copy(camera.position); island.worldToLocal(corner);
+      return corner.z > cz && within(boxOf([[cx - a, cy - b, cz], [cx + a, cy - b, cz], [cx - a, cy + b, cz], [cx + a, cy + b, cz]], 40), x, y) ? 'falls' : null;
+    },
+    get person() { return person; },
+    personBox,
+    greet() { person?.greet(); touch(); },
+    talk(seconds) { person?.talk(seconds); touch(); },
+    sayWelcome() { falls.again(); touch(); },
     async walk(spot, hooks) {
-      const [places, { createWalker }] = await Promise.all([loadPlaces(), import('./walk.js')]);
+      const [places, { createWalker }] = await Promise.all([loadPlaces(), import('./walk.js'), loadPerson()]);
       const visitor = createWalker({ ...internals, places, spot, still, hooks });
       return {
         begin() { walker = visitor; camera.near = 0.006; camera.fov = visitor.fov; resize(); touch(); },
@@ -659,11 +637,11 @@ export async function createWorld(canvas, { moving, onReady }) {
       wanted = at = position;
       touch();
     },
-    setMotion(on) { still = !on; holoUniforms.uGlitch.value = on ? 1 : 0; dirty = true; wake(); },
+    setMotion(on) { still = !on; falls.setMotion(on); dirty = true; wake(); },
     turnBy(amount) { if (still) turn += amount; else speed += amount * 2.1; dirty = true; wake(); },
     addLabel(node, position) { labels.push({ node, at: new Vector3(...position) }); dirty = true; wake(); },
     // For taking pictures of the page: jump to a place without waiting.
-    snapshot(position, seconds = 3, size = 0) { if (size) { renderer.setPixelRatio(size); renderer.setSize(width, height, false); pixels.value = canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)); mirrored = true; mirrorImage.setSize(canvas.width / 2, canvas.height / 2); seaUniforms.uScreen.value.set(canvas.width, canvas.height); } flight = null; wanted = at = position; show = 1; mirroredView = ''; time.value = seconds; awake = false; looking.set(0, 0); draw(); },
+    snapshot(position, seconds = 3, size = 0) { if (size) { renderer.setPixelRatio(size); renderer.setSize(width, height, false); pixels.value = canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)); mirrored = true; mirrorImage.setSize(canvas.width / 2, canvas.height / 2); seaUniforms.uScreen.value.set(canvas.width, canvas.height); } flight = null; wanted = at = position; mirroredView = ''; time.value = seconds; awake = false; looking.set(0, 0); draw(); },
     get birds() { return life.birds; },
     get stats() { return { size: SIZES[level], mirrored, frugal, settled, turn, at, running, flying: flight !== null, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
   };
