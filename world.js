@@ -140,8 +140,9 @@ export async function createWorld(canvas, { moving, onReady }) {
   // The ground is the same, with a fine stone grain over bare rock, so cliffs stay crisp up close.
   const groundMaterial = baked(terrainDay, terrainNight);
   groundMaterial.uniforms.uStone = { value: stone };
+  groundMaterial.uniforms.uClose = { value: 0 }; // 1 while someone walks on it
   groundMaterial.vertexShader = groundMaterial.vertexShader.replace('varying vec2 vUv;', 'attribute vec4 rock; varying vec2 vRock; varying vec3 vHome; varying vec2 vUv;').replace('vUv = uv;', 'vUv = uv; vRock = rock.xy; vHome = p;');
-  groundMaterial.fragmentShader = groundMaterial.fragmentShader.replace('varying vec2 vUv;', 'uniform sampler2D uStone; varying vec2 vRock; varying vec3 vHome; varying vec2 vUv;').replace(/void main\(\)[^]*$/, `
+  groundMaterial.fragmentShader = groundMaterial.fragmentShader.replace('varying vec2 vUv;', 'uniform sampler2D uStone; uniform float uClose; varying vec2 vRock; varying vec3 vHome; varying vec2 vUv;').replace(/void main\(\)[^]*$/, `
     void main() {
       vec3 c = mix(texture2D(uDay, vUv).rgb, texture2D(uDark, vUv).rgb, uNight);
       if (vRock.x > 0.02) {
@@ -149,6 +150,10 @@ export async function createWorld(canvas, { moving, onReady }) {
         float facing = smoothstep(0.35, 0.65, vRock.y);
         float s = mix(texture2D(uStone, at * 0.62).r, texture2D(uStone, other * 0.62 + 0.37).r, facing);
         c *= 1.0 + (s - 0.5) * 0.8 * vRock.x;
+      }
+      if (uClose > 0.0) { // sand, soil and stone, close to the eye
+        float near_ = 1.0 - smoothstep(0.5, 4.0, length(vWorld - cameraPosition));
+        if (near_ > 0.0) c *= 1.0 + near_ * ((texture2D(uStone, vHome.xz * 1.7).r - 0.5) * 0.55 + (texture2D(uStone, vHome.zx * 5.9 + 0.3).r - 0.5) * 0.65);
       }
       gl_FragColor = vec4(finish(c), 1.0);
     }`);
@@ -180,7 +185,8 @@ export async function createWorld(canvas, { moving, onReady }) {
     island.add(mesh);
     return mesh;
   };
-  addSolid(geometry('build'), baked(buildDay, buildNight)).frustumCulled = false;
+  const buildings = addSolid(geometry('build'), baked(buildDay, buildNight));
+  buildings.frustumCulled = false;
   addSolid(geometry('terrain'), groundMaterial).frustumCulled = false;
   // Plants are most of the work. Cut them into patches, so patches out of view are skipped.
   {
@@ -216,6 +222,9 @@ export async function createWorld(canvas, { moving, onReady }) {
         vec2 at = vec2(atan(d.z, d.x) / 6.2831853, clamp(h * 1.75, 0.0, 0.99));
         // A fixed mip level, so there is no seam where the sky wraps round.
         float cover = textureLod(uClouds, vec2(at.x * 2.0 + uTime * 0.0006, 1.0 - at.y), 0.0).r * smoothstep(0.005, 0.09, h);
+        // Straight above, the clouds are laid out flat, so they do not run together at the top.
+        float above = smoothstep(0.32, 0.50, h);
+        if (above > 0.0) cover = mix(cover, textureLod(uClouds, d.xz / (h + 0.25) * 0.29 + 0.5, 0.0).r * 0.8, above);
         float lit = pow(max(dot(d, normalize(SUN)), 0.0), 2.0);
         vec3 cloud = mix(mix(vec3(0.72, 0.60, 0.60), vec3(1.0, 0.80, 0.62), 0.35 + 0.65 * lit), vec3(0.085, 0.115, 0.19), uNight);
         if (uNight > 0.05) {
@@ -355,6 +364,7 @@ export async function createWorld(canvas, { moving, onReady }) {
   dust.frustumCulled = false;
   hologram.add(dust);
 
+  const extras = []; // other things that move with the clock
   const life = createLife({ head, night, sky: SKY });
   island.add(...life.ground, life.air);
 
@@ -395,7 +405,18 @@ export async function createWorld(canvas, { moving, onReady }) {
   const look = new Vector2(); const looking = new Vector2();
   const target = new Vector3();
   const pivot = new Vector3();
+  let walker = null; // someone walking about, who then decides what is seen
   function place() {
+    if (walker) {
+      island.rotation.y = 0; island.position.set(0, 0, 0); seaUniforms.uTurn.value.set(0, 1); turn = 0;
+      camera.clearViewOffset();
+      walker.aim(camera);
+      night.value = walker.night;
+      holoUniforms.uShow.value = 1; hologram.visible = true;
+      const facing = Math.atan2(camera.position.x - PROJECTOR.x, camera.position.z - PROJECTOR.z);
+      hologram.rotation.y = facing * 0.92;
+      return;
+    }
     if (flight) {
       const goal = shotAt(at);
       shot = blend(flight.from, { ...goal, angle: short(flight.from.angle, goal.angle) }, ease(flight.t));
@@ -462,13 +483,15 @@ export async function createWorld(canvas, { moving, onReady }) {
   function draw() {
     place();
     camera.updateMatrixWorld();
-    seaUniforms.uHasMirror.value = mirrored ? 1 : 0;
-    if (mirrored) {
+    const reflecting = mirrored && !walker;
+    seaUniforms.uHasMirror.value = reflecting ? 1 : 0;
+    if (reflecting) {
       // The reflection only changes when the view does, so while nothing moves the last one is used again.
       const view = [...camera.position, ...camera.quaternion, camera.view?.offsetX, camera.view?.offsetY, turn, night.value, width, height, level].join();
       if (view !== mirroredView) { mirroredView = view; drawReflection(); }
     }
     life.update(time.value);
+    for (const more of extras) more(time.value);
     renderer.render(scene, camera);
     placeLabels();
   }
@@ -476,7 +499,7 @@ export async function createWorld(canvas, { moving, onReady }) {
   const labels = [];
   const spot = new Vector3();
   function placeLabels() {
-    const visible = at < 0.35 && !small.matches;
+    const visible = at < 0.35 && !small.matches && !walker;
     for (const { node, at: home } of labels) {
       node.style.opacity = visible ? 1 - at / 0.35 : 0;
       node.style.visibility = visible ? 'visible' : 'hidden';
@@ -524,6 +547,18 @@ export async function createWorld(canvas, { moving, onReady }) {
     if (now - last < 12) { requestAnimationFrame(frame); return; } // Fast screens do not need more than about 75 pictures a second.
     const since = (now - last) / 1000; last = now;
     const gap = Math.min(since, 0.1);
+    if (walker) {
+      const busy = walker.step(gap);
+      time.value += gap;
+      owed += gap;
+      if (busy || dirty || owed > (frugal ? 0.12 : 0.03)) { owed = 0; draw(); dirty = false; }
+      if (busy && rushed && since < 0.3) slow = gap > 0.0235 ? slow + (gap > 0.045 ? 2.5 : 1) : Math.max(slow - 0.4, 0);
+      rushed = busy;
+      if (slow > 24) { slow = 0; if (level < SIZES.length - 1) { level += 1; resize(); } else frugal = true; }
+      if (now - touched > 40000 && !busy) { running = false; return; }
+      if (busy) requestAnimationFrame(frame); else setTimeout(() => requestAnimationFrame(frame), frugal ? 100 : 20);
+      return;
+    }
     const before = at;
     at = still ? wanted : lerp(at, wanted, 1 - Math.exp(-gap * 5.5));
     if (Math.abs(at - wanted) < 0.0004) at = wanted;
@@ -563,7 +598,7 @@ export async function createWorld(canvas, { moving, onReady }) {
   let grabX = 0; let grabTime = 0;
   const grab = document.querySelector('#main');
   grab.addEventListener('pointerdown', (e) => {
-    if (e.button || e.target.closest('a, button, .copy, .solid')) return;
+    if (walker || e.button || e.target.closest('a, button, .copy, .solid')) return;
     held = true; speed = 0; grabX = e.clientX; grabTime = e.timeStamp;
     try { grab.setPointerCapture(e.pointerId); } catch { /* The pointer has already gone. */ }
     document.body.classList.add('turning');
@@ -590,7 +625,29 @@ export async function createWorld(canvas, { moving, onReady }) {
   renderer.compile(scene, camera);
   requestAnimationFrame(() => { settle(); at = wanted; draw(); onReady(); started = true; touch(); });
 
+  // ---- the places people can walk into, loaded once the page has settled
+  let placesReady = null;
+  const internals = { renderer, scene, island, camera, night, time, head, SKY, GRAIN, HAZE, TO_SCREEN, ASSETS, groundMaterial, terrain: solid[1].geometry, terrainDay, addSolid, extras, solid, phone, weak, loader, wake: () => { dirty = true; touch(); } };
+  function loadPlaces() {
+    placesReady ??= import('./places.js').then(({ createPlaces }) => createPlaces(internals)).then((places) => {
+      buildings.geometry.setDrawRange(0, head.parts.build[2]);
+      mirroredView = ''; dirty = true; wake();
+      return places;
+    });
+    return placesReady;
+  }
+
   return {
+    loadPlaces,
+    async walk(spot, hooks) {
+      const [places, { createWalker }] = await Promise.all([loadPlaces(), import('./walk.js')]);
+      const visitor = createWalker({ ...internals, places, spot, still, hooks });
+      return {
+        begin() { walker = visitor; camera.near = 0.006; camera.fov = visitor.fov; resize(); touch(); },
+        end() { visitor.leave(); walker = null; camera.near = 0.3; camera.fov = 32; mirroredView = ''; resize(); touch(); },
+        visitor,
+      };
+    },
     scrollTo(position) { wanted = Math.max(0, Math.min(shots.length - 1, position)); if (still) dirty = true; wake(); },
     setAwake(on) { if (on && !awake) dirty = true; awake = on; if (on) wake(); },
     // Go straight to a place, without passing the ones in between.

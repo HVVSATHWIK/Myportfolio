@@ -15,10 +15,10 @@
   <link rel="canonical" href="https://veerhari.vercel.app/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="portfolio.css?v=14">
+  <link rel="stylesheet" href="portfolio.css?v=15">
   <script type="importmap">{ "imports": { "three": "./vendor/three.js" } }</script>
   <link rel="modulepreload" href="vendor/three.js">
-  <script type="module" src="main.js?v=16"></script>
+  <script type="module" src="main.js?v=17"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -27,6 +27,33 @@
     <canvas id="world"></canvas>
     <div class="scrim"></div>
   </div>
+
+  <section id="walk" aria-label="Walking on the island" hidden>
+    <span class="dot" aria-hidden="true"></span>
+    <div class="walk-top">
+      <p class="where" role="status"></p>
+      <label>
+        <select aria-label="Go to a place">
+          <option value="" disabled selected hidden>Go to…</option>
+          <option value="plaza">Hologram</option>
+          <option value="dojo">Robo-Dojo</option>
+          <option value="farm">AgriResolve AI</option>
+          <option value="dome">LitasDark</option>
+          <option value="city">SmartCity</option>
+          <option value="mast">NetMonit</option>
+        </select>
+      </label>
+      <button type="button" class="night">Night</button>
+      <button type="button" class="leave">Leave<kbd>Esc</kbd></button>
+    </div>
+    <div class="walk-end">
+      <p class="note" role="status"></p>
+      <button type="button" class="act" hidden><span></span><kbd>E</kbd></button>
+      <p class="keys mouse"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, hold right click and drag to look, <kbd>Shift</kbd> run, <kbd>E</kbd> open and use</p>
+      <p class="keys touch">Left thumb walks, right thumb looks around</p>
+    </div>
+    <div class="stick" aria-hidden="true"><i></i></div>
+  </section>
 
   <header class="top">
     <a class="brand" href="#top">Veerendranath VS Hari</a>
@@ -57,7 +84,7 @@
         <div class="copy">
           <h1>I learn AI by building it.</h1>
           <p>I’m Veerendranath VS Hari, a final-year AI undergraduate at Amrita Vishwa Vidyapeetham and currently a part-time research consultant. Every place on this island is a project I built, alone or with a team, because I got curious.</p>
-          <p class="hint"><a href="#about">Scroll to explore</a><span class="drag">or drag to turn the island</span></p>
+          <p class="hint"><button type="button" class="walk-in" data-walk="plaza" hidden>Walk around the island</button><a href="#about">Scroll to explore</a><span class="drag">or drag to turn the island</span></p>
         </div>
       </div>
       <div id="labels" aria-hidden="true"></div>
@@ -82,7 +109,7 @@
           <p>Train a robot to fight, then fight it yourself. It starts out flailing, learns which moves pay off, and earns belts by beating stronger robots. Send yours to a friend and they can take it on.</p>
           <p>The learning code is written from scratch: the neural network, its training and its memory of past fights.</p>
           <a class="shot" href="https://rl-playground-gamma.vercel.app/" tabindex="-1" aria-hidden="true"><img src="assets/robo-dojo.webp" width="1280" height="800" loading="lazy" decoding="async" alt=""></a>
-          <p class="links"><a href="https://rl-playground-gamma.vercel.app/">Play it</a><a href="https://github.com/HVVSATHWIK/RL-Playground">View the code</a></p>
+          <p class="links"><button type="button" class="step-in" data-walk="dojo" hidden>Walk inside</button><a href="https://rl-playground-gamma.vercel.app/">Play it</a><a href="https://github.com/HVVSATHWIK/RL-Playground">View the code</a></p>
         </div>
       </div>
     </section>
@@ -106,7 +133,7 @@
           <p class="stack">TypeScript, React, pdf-lib, PDF.js, Rust</p>
           <p>It turns bright PDFs dark for reading at night, and the text stays selectable. Seven more tools merge, split, rotate, compress and tidy up PDFs. Everything runs in your browser, so your files are never uploaded.</p>
           <a class="shot" href="https://litasdark.vercel.app/" tabindex="-1" aria-hidden="true"><img src="assets/litasdark.webp" width="1280" height="800" loading="lazy" decoding="async" alt=""></a>
-          <p class="links"><a href="https://litasdark.vercel.app/">Use it</a><a href="https://github.com/HVVSATHWIK/DarkPDFConverter">View the code</a></p>
+          <p class="links"><button type="button" class="step-in" data-walk="dome" hidden>Walk inside</button><a href="https://litasdark.vercel.app/">Use it</a><a href="https://github.com/HVVSATHWIK/DarkPDFConverter">View the code</a></p>
         </div>
       </div>
     </section>
@@ -117,7 +144,7 @@
           <h2>SmartCity</h2>
           <p class="stack">TypeScript, React, Three.js. Team project</p>
           <p>A 3D city in the browser with moving traffic, traffic lights and air quality. It can load the streets of a real place from OpenStreetMap.</p>
-          <p class="links"><a href="https://github.com/HVVSATHWIK/SmartCity">View the code</a></p>
+          <p class="links"><button type="button" class="step-in" data-walk="city" hidden>Walk the streets</button><a href="https://github.com/HVVSATHWIK/SmartCity">View the code</a></p>
         </div>
       </div>
     </section>
