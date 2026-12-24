@@ -185,7 +185,7 @@ D.tube([((-.97,-.30,.376),.022),((-.97,-.30,.43),.028)],'beam',12,cap=(1,0),tint
 # the game, on the right wall
 with D.at((1.085,.02,0),-math.pi/2):
     D.box((0,.012,.74),(.50,.02,.335),'beam',tint=(.45,.4,.4)); D.quad([(-.235,-.0005,.593),(.235,-.0005,.593),(.235,-.0005,.887),(-.235,-.0005,.887)],'screen-dojo',uv=[(0,.625),(1,.625),(1,0),(0,0)],glow=(1,1),bglow=(.35,.35))
-D.uses.append(dict(kind='link',href='https://rl-playground-gamma.vercel.app/',at=D.world((1.05,.02,.74)),reach=.40,say='Play Robo-Dojo'))
+D.uses.append(dict(kind='link',href='https://rl-playground-gamma.vercel.app/',at=D.world((1.05,.02,.74)),reach=.40,say='Play Robo Dojo'))
 def robot(P,tag,body,trim):
     """Stands about 0.31 tall at the origin, facing -y."""
     m='metal'; g=(1.05,1.02,.98)
