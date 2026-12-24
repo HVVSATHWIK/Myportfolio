@@ -96,9 +96,9 @@ motion.addEventListener('click', () => {
 const bubble = document.querySelector('#say');
 const LINES = [
   'Hi, I’m Veer. Welcome to my island!',
-  'I’m a final-year AI undergraduate at Amrita. When I don’t understand something, I build it until I do.',
+  'I’m a final year AI undergraduate. When I don’t understand something, I build it until I do.',
   'Every place here is a project I made. Walk inside the dojo, the observatory or the city and try things.',
-  'Want to work together? I’m free to work full-time from January 2027.',
+  'Want to work together? I’m free to work full time from January 2027.',
 ];
 const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 let voices = [];
@@ -284,7 +284,7 @@ try {
   world = await createWorld(document.querySelector('#world'), { moving, onReady: () => root.classList.add('ready') });
   motion.hidden = false;
   setMotion(moving);
-  const names = { dojo: ['Robo-Dojo', [5.3, 3.7, 3.0]], farm: ['AgriResolve AI', [-5.3, 2.0, 3.5]], dome: ['LitasDark', [-3.7, 5.5, -4.2]], city: ['SmartCity', [5.0, 4.6, -3.4]], mast: ['NetMonit', [0.7, 7.3, -5.9]], about: ['I’m Veer, tap me', [-0.62, 0.9, 2.95]] };
+  const names = { dojo: ['Robo Dojo', [5.3, 3.7, 3.0]], farm: ['AgriResolve AI', [-5.3, 2.0, 3.5]], dome: ['LitasDark', [-3.7, 5.5, -4.2]], city: ['SmartCity', [5.0, 4.6, -3.4]], mast: ['NetMonit', [0.7, 7.3, -5.9]], about: ['I’m Veer, tap me', [-0.62, 0.9, 2.95]] };
   for (const [id, [name, at]] of Object.entries(names)) {
     const node = Object.assign(document.createElement('a'), { href: `#${id}`, textContent: name, tabIndex: -1 });
     if (id === 'about') { node.className = 'me'; node.addEventListener('click', tellOnArrival); }

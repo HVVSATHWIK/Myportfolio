@@ -288,7 +288,7 @@ export function createWalker(world) {
   groundMaterial.uniforms.uClose.value = 1;
   for (const mesh of places.crowd.ground) mesh.visible = true;
   let told = null; let near = null; let last = [0, 0]; let paces = 0; let glow = night.value;
-  const NAMES = [['Robo-Dojo', dojo, 1.9], ['LitasDark', dome, 1.5], ['SmartCity', city, 2.6], ['AgriResolve AI', { at: [-5.3, 0, 3.5] }, 1.9], ['NetMonit', { at: [0.5, 0, -5.9] }, 1.3]];
+  const NAMES = [['Robo Dojo', dojo, 1.9], ['LitasDark', dome, 1.5], ['SmartCity', city, 2.6], ['AgriResolve AI', { at: [-5.3, 0, 3.5] }, 1.9], ['NetMonit', { at: [0.5, 0, -5.9] }, 1.3]];
   stand(world.spot);
 
   function tick(dt) {
