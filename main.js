@@ -96,7 +96,7 @@ motion.addEventListener('click', () => {
 const bubble = document.querySelector('#say');
 const LINES = [
   'Hi, I’m Veer. Welcome to my island!',
-  'I’m a CS AI student. When I don’t understand something, I build it until I do.',
+  'I’m an AI engineer. When I don’t understand something, I build it until I do.',
   'Every place here is a project I made. Walk inside the dojo, the observatory or the city and try things.',
   'Want to work together? I’m free to work full time from January 2027.',
 ];
