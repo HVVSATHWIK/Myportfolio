@@ -319,7 +319,7 @@ export async function createWorld(canvas, { moving, onReady }) {
   const extras = []; // other things that move with the clock
   extras.push((now) => falls.update(now));
   let busy = false; // Veer is waving or talking, so draw at full speed
-  extras.push((now) => { if (person) busy = person.pose(now, camera, still && !busy); });
+  extras.push(() => { if (person) busy = person.pose(performance.now() / 1000, camera, still && !busy); }); // by the real clock, so he answers a tap even when motion is paused
   const life = createLife({ head, night, sky: SKY });
   island.add(...life.ground, life.air);
 
@@ -614,9 +614,9 @@ export async function createWorld(canvas, { moving, onReady }) {
     },
     get person() { return person; },
     personBox,
-    greet() { person?.greet(); touch(); },
-    talk(seconds) { person?.talk(seconds); touch(); },
-    sayWelcome() { falls.again(); touch(); },
+    greet() { person?.greet(); dirty = true; touch(); },
+    talk(seconds) { person?.talk(seconds); dirty = true; touch(); },
+    sayWelcome() { falls.again(); dirty = true; touch(); },
     async walk(spot, hooks) {
       const [places, { createWalker }] = await Promise.all([loadPlaces(), import('./walk.js'), loadPerson()]);
       const visitor = createWalker({ ...internals, places, spot, still, hooks });
