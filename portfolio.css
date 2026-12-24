@@ -101,6 +101,43 @@ h1 { font-size: clamp(2.75rem, 5.5vw, 5.75rem); line-height: 1; }
 .still .arriving { animation: none; }
 @keyframes arrive { from { opacity: 0; } }
 
+/* ---- walking about */
+.walk-in { min-height: 2.9rem; padding: 0.45rem 1.35rem; border: 0; border-radius: 2rem; background: var(--lamp); color: var(--deep); font-weight: 650; }
+.walk-in:hover { background: #ffd7a8; }
+.step-in { padding: 0; border: 0; background: none; color: var(--lamp); font-weight: 600; text-decoration: underline; text-underline-offset: 0.3em; text-decoration-thickness: 1px; }
+.step-in:hover { text-decoration-thickness: 2px; }
+[data-walk][aria-busy='true'] { opacity: 0.7; cursor: progress; }
+.walking { overflow: hidden; }
+.walking body > .top, .walking body > .rail, .walking main, .walking .scrim { visibility: hidden; }
+.walking #main * { visibility: hidden !important; }
+#walk { position: fixed; inset: 0; z-index: 10; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; font-size: 0.9375rem; text-shadow: 0 0 0.6rem rgb(7 15 28 / 0.9), 0 0 2px rgb(7 15 28 / 0.8); }
+#walk.looking { cursor: grabbing; }
+#walk::before { content: ''; position: absolute; inset: 0; background: var(--deep); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+#walk.dim::before { opacity: 1; }
+#walk .dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--chalk); opacity: 0.65; box-shadow: 0 0 3px rgb(7 15 28 / 0.8); }
+.walk-top { position: absolute; inset: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem; padding: max(1rem, env(safe-area-inset-top)) var(--gutter) 1rem; }
+.where { margin-right: auto; font-size: 1.25rem; font-weight: 620; font-stretch: 118%; letter-spacing: -0.015em; }
+.walk-top button, .walk-top select { min-height: 2.6rem; padding: 0.3rem 1rem; border: 1px solid rgb(244 241 234 / 0.45); border-radius: 2rem; background: rgb(11 22 38 / 0.62); color: var(--chalk); font: inherit; text-shadow: none; cursor: pointer; }
+.walk-top button:hover, .walk-top select:hover { background: rgb(11 22 38 / 0.85); }
+.walk-top label { display: flex; align-items: center; gap: 0.5rem; }
+.walk-top option { background: var(--deep); }
+.walk-end { position: absolute; inset: auto 0 0; display: grid; justify-items: center; gap: 0.8rem; padding: 1rem var(--gutter) max(1.25rem, env(safe-area-inset-bottom)); text-align: center; pointer-events: none; }
+#walk .act { min-height: 2.9rem; padding: 0.4rem 1.3rem; border: 0; border-radius: 2rem; background: var(--chalk); color: var(--deep); font-size: 1.0625rem; font-weight: 620; text-shadow: none; pointer-events: auto; }
+#walk .act:hover { background: #fff; }
+#walk .note { font-size: 1.0625rem; font-weight: 560; opacity: 0; transition: opacity 0.5s; }
+#walk .note.shown { opacity: 1; }
+kbd { display: inline-block; min-width: 1.6em; margin: 0 0.12em; padding: 0.05em 0.4em; border: 1px solid currentColor; border-radius: 0.3rem; font: 600 0.8125em/1.5 'Archivo', sans-serif; text-align: center; }
+.act kbd, .leave kbd { margin-left: 0.6em; opacity: 0.7; }
+#walk .touch, .stick { display: none; }
+.stick { position: absolute; left: 0; top: 0; width: 7rem; height: 7rem; margin: -3.5rem; border: 2px solid rgb(244 241 234 / 0.5); border-radius: 50%; background: rgb(11 22 38 / 0.25); pointer-events: none; }
+.stick i { position: absolute; left: 50%; top: 50%; width: 3rem; height: 3rem; margin: -1.5rem; border-radius: 50%; background: rgb(244 241 234 / 0.75); }
+@media (pointer: coarse) {
+  #walk .mouse, #walk kbd { display: none; }
+  #walk .touch { display: block; }
+  .stick { display: block; }
+}
+@media (max-width: 34rem) { .walk-top { gap: 0.4rem; } .where { width: 100%; font-size: 1.125rem; } .walk-top label { margin-right: auto; } .walk-top button, .walk-top select { padding-inline: 0.8rem; } }
+
 /* Names over the island on the first screen. */
 #labels a { position: absolute; left: 0; top: 0; padding-bottom: 1.9rem; font-size: 0.9375rem; font-weight: 600; text-decoration: none; text-shadow: 0 0 0.75rem rgb(7 15 28 / 0.75), 0 0 2px rgb(7 15 28 / 0.6); white-space: nowrap; }
 #labels a::after { content: ''; position: absolute; left: 50%; bottom: 0.3rem; width: 1px; height: 1.4rem; background: currentColor; }

@@ -29,6 +29,7 @@ for n in('terrain','build','plants'):
     p=co[tri]; area=np.linalg.norm(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1); keep=(area>1e-9)&~(p[...,2].max(1)<-.75)
     if n=='build': keep&=~np.load(O+'crop_mask.npy')
     if n=='build': keep&=~((p[...,2].max(1)-height(p[...,0],p[...,1]).max(1))<-.06)       # buried
+    if n=='build': later=np.load(O+'places_mask.npy'); first_=np.flatnonzero(keep&~later); keep=np.r_[first_,np.flatnonzero(keep&later)]      # parts that the walk-in places replace go last
     L=L[keep]; tri=tri[keep]
     if n=='plants':
         e=np.load(O+'crops.npz'); k=len(co); co=np.concatenate([co,e['co']]); tri=np.concatenate([tri,e['loop_vert'][e['tri_loop']]+k]); crop=np.arange(len(co))>=k
@@ -46,7 +47,7 @@ for n in('terrain','build','plants'):
         up=np.clip(np.nan_to_num(pos[:,2]-height(pos[:,0],pos[:,1]),nan=0),0,2.5)/2.5; up[crop[u]]=np.clip((pos[crop[u],2]-1.0)*.35,0,.3)
         for w in('day','night'):
             c=np.concatenate([np.load(O+f'plants_{w}.npy')[:,:3],np.load(O+f'crops_{w}.npy')[:,:3]*(1.0 if w=='day' else 1.25)])[u]; put('plants.'+w,(np.diff(np.concatenate([u8(tone(c*EXPO[w]*1.15)),u8(up)[:,None]],1).astype(np.int16),axis=0,prepend=0)&255).astype(np.uint8).T.copy())
-    put(n+'.pos',planes(quant(pos),24)); put(n+'.index',planes(idx[:,None],24)); meta[n]=[len(pos),len(idx)]; print(n,len(pos),'points',len(idx)//3,'triangles')
+    put(n+'.pos',planes(quant(pos),24)); put(n+'.index',planes(idx[:,None],24)); meta[n]=[len(pos),len(idx)]+([len(first_)*3] if n=='build' else []); print(n,len(pos),'points',len(idx)//3,'triangles')
 LAMPS=[(.5,-6.9),(1.15,-5.6),(-.25,-4.9),(.4,-3.6),(2.4,-1.75),(-2.3,-1.35),(-3.2,-2.75),(3.5,-2.1),(1.4,1.1),(2.4,2.3),(-1.0,1.2),(-2.6,1.75),(.95,2.0),(-.9,3.2)]
 b=np.load(O+'build.npz')['co']; top=b[b[:,2].argmax()]
 lamps=[[x,round(float(height(x,y))+.47,3),-y] for x,y in LAMPS]+[[1.88,.77,11.42]]

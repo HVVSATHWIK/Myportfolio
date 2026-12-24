@@ -91,6 +91,86 @@ motion.addEventListener('click', () => {
     localStorage.setItem('moving', moving);
   } catch { /* Not remembered, but still applied. */ }
 });
+// ---- walking about on the island
+const pane = document.querySelector('#walk');
+const pick = (name) => pane.querySelector(name);
+const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+let walking = null;
+let noteTimer = 0;
+function note(words) {
+  pick('.note').textContent = words;
+  pick('.note').classList.add('shown');
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => pick('.note').classList.remove('shown'), 5000);
+}
+async function startWalk(button) {
+  if (walking || button.getAttribute('aria-busy')) return;
+  const words = button.textContent;
+  button.setAttribute('aria-busy', 'true');
+  button.textContent = 'Getting it ready…';
+  try {
+    const walk = await world.walk(button.dataset.walk, {
+      pane,
+      onPrompt(text) { pick('.act').hidden = !text; pick('.act span').textContent = text ?? ''; },
+      onNote: note,
+      onPlace(name) { pick('.where').textContent = name ?? ''; },
+      onNight(dark) { pick('.night').textContent = dark ? 'Day' : 'Night'; },
+      onLink(href) { window.open(href, '_blank', 'noopener'); },
+      onLeave: stopWalk,
+      onStick({ id, sx, sy, x, y }) {
+        const stick = pick('.stick');
+        stick.style.transform = id === null ? '' : `translate(${sx}px, ${sy}px)`;
+        stick.style.opacity = id === null ? 0 : 1;
+        stick.firstElementChild.style.transform = `translate(${x * 2.2}rem, ${y * 2.2}rem)`;
+      },
+    });
+    walking = { ...walk, button, y: scrollY };
+    window.visitor = walk.visitor;
+    pick('.stick').style.opacity = 0;
+    pick('.note').classList.remove('shown');
+    pick('select').value = '';
+    pick('.night').textContent = walk.visitor.night > 0.5 ? 'Day' : 'Night';
+    pane.hidden = false;
+    pane.classList.add('dim');
+    void pane.offsetWidth;
+    await pause(300);
+    root.classList.add('walking');
+    walk.begin();
+    pick('.leave').focus({ preventScroll: true });
+    pick('.leave').blur();
+    await pause(120);
+    pane.classList.remove('dim');
+  } catch (error) {
+    console.warn('Walking is unavailable', error);
+    button.textContent = 'This could not load. Try again';
+    button.removeAttribute('aria-busy');
+    return;
+  }
+  button.textContent = words;
+  button.removeAttribute('aria-busy');
+}
+async function stopWalk() {
+  if (!walking || walking.leaving) return;
+  walking.leaving = true;
+  pane.classList.add('dim');
+  await pause(300);
+  walking.end();
+  root.classList.remove('walking');
+  scrollTo({ top: walking.y, behavior: 'instant' });
+  const { button } = walking;
+  walking = null;
+  update();
+  await pause(120);
+  pane.classList.remove('dim');
+  await pause(300);
+  if (!walking) pane.hidden = true;
+  button.focus({ preventScroll: true });
+}
+pick('.leave').addEventListener('click', stopWalk);
+pick('.act').addEventListener('click', () => walking?.visitor.use());
+pick('.night').addEventListener('click', () => walking?.visitor.toggleNight());
+pick('select').addEventListener('change', (e) => { walking?.visitor.stand(e.target.value); e.target.value = ''; e.target.blur(); });
+
 measure();
 setMotion(moving);
 
@@ -106,10 +186,19 @@ try {
     world.addLabel(node, at);
   }
   addEventListener('keydown', (e) => {
+    if (walking) return;
     if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey) return;
     if (Math.round(position) % (scenes.length - 1) === 0) world.turnBy(e.key === 'ArrowLeft' ? -0.35 : 0.35);
   });
   window.island = world;
+  for (const button of document.querySelectorAll('[data-walk]')) {
+    button.hidden = false;
+    button.addEventListener('click', () => startWalk(button));
+  }
+  // The rooms and streets are fetched once the page has settled, so they never hold it up.
+  // On a phone they wait until someone asks for them.
+  const later = window.requestIdleCallback ?? ((go) => setTimeout(go, 1500));
+  if (Math.min(screen.width, screen.height) >= 600 && !navigator.connection?.saveData) setTimeout(() => later(() => world.loadPlaces().catch((error) => console.warn('Walk-in places unavailable', error))), 2500);
 } catch (error) {
   console.warn('3D view unavailable', error); // A picture of the island stays behind the words.
 }

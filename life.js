@@ -222,7 +222,8 @@ class Gull {
   }
 }
 
-export function createLife({ head, night, sky }) {
+// `size` is 1 for the island, and smaller for people in the miniature city.
+export function createCrowd({ crowd: PEOPLE, walks, lamps, night, size = 1 }) {
   const count = PEOPLE.length;
   const where = PEOPLE.map(() => new Vector4()); // x, y, z, heading
   const doing = PEOPLE.map(() => new Vector4()); // step, stride, breathing, how brightly a lamp shines
@@ -241,7 +242,7 @@ export function createLife({ head, night, sky }) {
         } else if (limb.x > 1.5 && limb.x < 2.5) { // arms swing against the legs
           float elbow = smoothstep(0.66, 0.60, position.y); bend(p, n, 0.63, 0.0, -elbow * (0.22 + 0.30 * lift)); bend(p, n, 0.80, 0.0, step * 0.40 * lift);
         } else { p.x += d.z * 0.004; if (limb.x > 2.5) { float c = cos(d.z * 0.25), s = sin(d.z * 0.25); p.xz = mat2(c, -s, s, c) * p.xz; n.xz = mat2(c, -s, s, c) * n.xz; } }
-        p.y += abs(cos(d.x)) * 0.016 * lift; p *= ${TALL.toFixed(3)};
+        p.y += abs(cos(d.x)) * 0.016 * lift; p *= ${(TALL * size).toFixed(4)};
         float c = cos(w.w), s = sin(w.w); p.xz = mat2(c, -s, s, c) * p.xz; n.xz = mat2(c, -s, s, c) * n.xz; n = normalize(n);
         vec3 day = vec3(1.25, 0.86, 0.55) * max(dot(n, vec3(-0.745, 0.326, 0.582)), 0.0) + mix(vec3(0.30, 0.27, 0.22), vec3(0.50, 0.50, 0.58), n.y * 0.5 + 0.5);
         vec3 dark = mix(vec3(0.05, 0.055, 0.08), vec3(0.13, 0.17, 0.27), n.y * 0.5 + 0.5) + vec3(1.0, 0.62, 0.30) * max(dot(n, uLamp[i].xyz) * 0.75 + 0.25, 0.0) * d.w;
@@ -260,11 +261,49 @@ export function createLife({ head, night, sky }) {
     uniforms: { uWhere: { value: where }, uNight: night },
     vertexShader: `uniform vec4 uWhere[${count}]; uniform float uNight; varying vec2 vAt; void main() { vec4 w = uWhere[int(position.z + 0.5)]; vAt = position.xy * 2.0; float t = position.y + 0.5;
       vec2 away = vec2(0.788, -0.616); vec2 long_ = away * (t * 0.86 - 0.03) + vec2(-away.y, away.x) * position.x * 0.12; vec2 round_ = position.xy * 0.19;
-      vec2 o = mix(long_, round_, uNight); gl_Position = projectionMatrix * modelViewMatrix * vec4(w.x + o.x, w.y + 0.012, w.z + o.y, 1.0); }`,
+      vec2 o = mix(long_, round_, uNight) * ${size.toFixed(3)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(w.x + o.x, w.y + ${(0.012 * size).toFixed(4)}, w.z + o.y, 1.0); }`,
     fragmentShader: 'uniform float uNight; varying vec2 vAt; void main() { float r = mix(smoothstep(1.0, 0.45, abs(vAt.x)) * smoothstep(1.0, 0.1, vAt.y) * smoothstep(-1.0, -0.9, vAt.y), smoothstep(1.0, 0.2, length(vAt)), uNight); gl_FragColor = vec4(0.03, 0.03, 0.05, r * 0.5); }',
   }));
   shadows.frustumCulled = false;
   shadows.renderOrder = 3;
+
+  function update(time) {
+    PEOPLE.forEach((person, i) => {
+      const w = where[i]; const d = doing[i];
+      if (person.walk !== undefined) {
+        // There and back, with a pause and a turn at each end.
+        const { at, length } = walks[person.walk];
+        const cross = length / person.pace; const rest = 5; const round = (cross + rest) * 2;
+        let s = (time + person.start * round) % round;
+        const back = s >= round / 2; if (back) s -= round / 2;
+        const u = Math.min(s / cross, 1); const go = back ? 1 - u : u;
+        const k = Math.min(go * (at.length - 1), at.length - 1.001); const j = Math.floor(k); const f = k - j;
+        const a = at[j]; const b = at[j + 1];
+        w.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, 0);
+        let heading = Math.atan2(b[0] - a[0], b[2] - a[2]) + (back ? Math.PI : 0);
+        const waiting = Math.max(s - cross, 0); heading += Math.PI * Math.min(Math.max((waiting - 3) / 1.6, 0), 1);
+        w.w = heading;
+        const walking = Math.min(s * 2, 1) * Math.min(Math.max((cross - s) * 2, 0), 1);
+        d.set((go * length) / (TALL * size * 0.235), walking, waiting ? Math.sin(time * 0.7 + i) : 0, 0);
+        if (back) d.x = -d.x;
+      } else {
+        w.set(...person.at, person.face + Math.sin(time * 0.13 + i) * 0.08);
+        d.set(0, 0, Math.sin(time * 0.55 + i * 2), 0);
+      }
+      let best = 99;
+      for (const [x, y, z] of lamps) {
+        const dx = x - w.x; const dy = y - w.y - 0.2; const dz = z - w.z; const r = Math.hypot(dx, dy, dz);
+        if (r < best) { best = r; lamp[i].set(dx / r, dy / r, dz / r, 0); }
+      }
+      d.w = Math.min(0.62 / (0.25 + (best * best) / (size * size)), 1.1);
+    });
+  }
+  update(0);
+  return { ground: [people, shadows], update };
+}
+
+export function createLife({ head, night, sky }) {
+  const crowd = createCrowd({ crowd: PEOPLE, walks: head.walks, lamps: head.lamps, night });
 
   // ---- gulls
   const taken = new Set();
@@ -300,35 +339,7 @@ export function createLife({ head, night, sky }) {
 
   let before = 0;
   function update(time) {
-    PEOPLE.forEach((person, i) => {
-      const w = where[i]; const d = doing[i];
-      if (person.walk !== undefined) {
-        // There and back, with a pause and a turn at each end.
-        const { at, length } = head.walks[person.walk];
-        const cross = length / person.pace; const rest = 5; const round = (cross + rest) * 2;
-        let s = (time + person.start * round) % round;
-        const back = s >= round / 2; if (back) s -= round / 2;
-        const u = Math.min(s / cross, 1); const go = back ? 1 - u : u;
-        const k = Math.min(go * (at.length - 1), at.length - 1.001); const j = Math.floor(k); const f = k - j;
-        const a = at[j]; const b = at[j + 1];
-        w.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, 0);
-        let heading = Math.atan2(b[0] - a[0], b[2] - a[2]) + (back ? Math.PI : 0);
-        const waiting = Math.max(s - cross, 0); heading += Math.PI * Math.min(Math.max((waiting - 3) / 1.6, 0), 1);
-        w.w = heading;
-        const walking = Math.min(s * 2, 1) * Math.min(Math.max((cross - s) * 2, 0), 1);
-        d.set((go * length) / (TALL * 0.235), walking, waiting ? Math.sin(time * 0.7 + i) : 0, 0);
-        if (back) d.x = -d.x;
-      } else {
-        w.set(...person.at, person.face + Math.sin(time * 0.13 + i) * 0.08);
-        d.set(0, 0, Math.sin(time * 0.55 + i * 2), 0);
-      }
-      let best = 99;
-      for (const [x, y, z] of head.lamps) {
-        const dx = x - w.x; const dy = y - w.y - 0.2; const dz = z - w.z; const r = Math.hypot(dx, dy, dz);
-        if (r < best) { best = r; lamp[i].set(dx / r, dy / r, dz / r, 0); }
-      }
-      d.w = Math.min(0.62 / (0.25 + best * best), 1.1);
-    });
+    crowd.update(time);
     let left = Math.min(Math.max(time - before, 0), 60); before = time;
     while (left > 0) { const dt = Math.min(left, 0.05); left -= dt; for (const bird of birds) bird.step(dt, time - left); }
     birds.forEach((bird, i) => {
@@ -338,5 +349,5 @@ export function createLife({ head, night, sky }) {
     });
   }
   update(0);
-  return { ground: [people, shadows], air: gulls, birds, update };
+  return { ground: crowd.ground, air: gulls, birds, update };
 }
